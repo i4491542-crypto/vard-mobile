@@ -208,6 +208,7 @@ const DEFAULT_SETTINGS = {
   provider: "openai",
   base_url: "https://api.proxyapi.ru/v1",
   reasoning_effort: "minimal", // для OpenAI-совместимых: minimal..high ("" = не задавать)
+  sv: 2,                        // версия схемы настроек (для разовой миграции)
   conns: [],                  // сохранённые подключения: {name, provider, base_url, model, key}
   temperature: 1.05,
   top_p: null,
@@ -272,6 +273,20 @@ function migratePrompts(from) {
   }
 }
 migratePrompts(rawSet);
+
+// разово переводим старый дефолт Gemini на DeepSeek/ProxyAPI (если модель не меняли руками)
+function migrateProvider(from) {
+  if (((from && from.sv) || 1) >= 2) return;
+  if ((SET.model || "") === "gemini-3.5-flash-lite") {
+    SET.provider = "openai";
+    SET.base_url = "https://api.proxyapi.ru/v1";
+    SET.model = "deepseek/deepseek-v4.1-flash";
+    if (!SET.reasoning_effort) SET.reasoning_effort = "minimal";
+  }
+  SET.sv = 2;
+  saveJSON(K_SET, SET);
+}
+migrateProvider(rawSet);
 let DATA = { chats: {} };
 let S = { id: null, chat: null, worldCur: null };
 
