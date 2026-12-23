@@ -180,7 +180,7 @@ function newChat() {
     id, title: "Новая игра", ts: Date.now(), mode: "base",
     messages: [], memory: "", memTick: 0, bars: {},
     persona: { name: "", appearance: "", character: "", skills: "", goals: "", notes: "" },
-    world: {},
+    world: {}, worldOff: [],
   };
   DATA.chats[id] = c; persist();
   return c;
@@ -369,7 +369,9 @@ function buildSystem() {
   const peTxt = Object.entries(pe).filter(([, v]) => v && v.trim())
     .map(([k, v]) => `* ${({ name: "Имя", appearance: "Внешность", character: "Характер", skills: "Умения", goals: "Цели", notes: "Заметки" })[k]}: ${v.trim()}`).join("\n");
   if (peTxt) parts.push("# Персонаж игрока\n" + peTxt);
-  const worldTxt = Object.entries(c.world || {}).filter(([, v]) => v && v.trim())
+  const off = c.worldOff || [];
+  const worldTxt = Object.entries(c.world || {})
+    .filter(([n, v]) => v && v.trim() && !off.includes(n))
     .map(([n, v]) => `## ${n}\n${v.trim()}`).join("\n\n");
   if (worldTxt) parts.push("# Справочник мира — КАНОН (главный источник фактов)\n" + worldTxt);
   if (c.memory && c.memory.trim()) parts.push("# Хроника (что уже было)\n" + c.memory.trim());
@@ -456,22 +458,22 @@ async function loadUniverse(name, useWeb) {
   if (!SET.key) { toast("Сначала задай ключ Gemini", true); return; }
   if (!S.chat) { toast("Сначала создай игру", true); return; }
   toast(useWeb ? "Ищу вселенную в сети…" : "Собираю канон…");
-  const sys = "Ты — архивариус сеттингов. По вселенной собери справочник для РП-мастера. " +
-    "Строго по сеттингу, БЕЗ пересказа сюжета и спойлеров. Тезисно, фактами. Разделы заголовками ##: " +
-    "«Мир и время», «Законы: магия/технологии/правила», «Ключевые фракции и силы», «Важные персонажи», " +
-    "«Тон и атмосфера», «Что важно знать мастеру». До ~3500 знаков. Пиши по-русски. Без разметки [[ ]].";
-  const user = "Вселенная: " + name + (useWeb ? ". Найди достоверные факты о сеттинге." : "."); 
+  const sys = "Ты — архивариус сеттингов. Дай СЖАТЫЙ справочник для РП-мастера по вселенной. " +
+    "Кратко и метко, только суть, тезисами, без воды и без спойлеров сюжета. Разделы заголовками ##: " +
+    "«Мир», «Законы (магия/техника/правила)», «Фракции», «Персонажи», «Тон». До ~2000 знаков. " +
+    "По-русски. Без разметки [[ ]].";
+  const user = "Вселенная: " + name + (useWeb ? ". Используй достоверные факты." : "."); 
   let txt = "";
   try {
-    txt = await geminiGenerate(sys, [{ role: "user", content: user }], 0.5, 4096, useWeb ? { tools: [{ google_search: {} }] } : null);
+    txt = await geminiGenerate(sys, [{ role: "user", content: user }], 0.5, 2048, useWeb ? { tools: [{ google_search: {} }] } : null);
   } catch (e) { toast(e.message.slice(0, 80), true); return; }
   if (!txt || !txt.trim()) { toast("Пусто. Попробуй другое название", true); return; }
   const key = "Вселенная: " + name;
   S.chat.world = S.chat.world || {};
-  S.chat.world[key] = txt.trim().slice(0, 8000);
+  S.chat.world[key] = txt.trim().slice(0, 3000);
   S.worldCur = key;
   persist(); renderWorld();
-  toast("🌌 «" + name + "» добавлено в Мир");
+  toast("🌌 «" + name + "» в Мире — включено в канон");
 }
 
 /* ---------------- авто-хроника ---------------- */
@@ -593,21 +595,30 @@ function renderModeBtn() {
 }
 
 /* ---------------- мир ---------------- */
+function worldIsOff(n) { return (S.chat && (S.chat.worldOff || []).includes(n)); }
+function updateWorldToggle() {
+  const b = $("#btn-world-toggle");
+  if (!b) return;
+  if (!S.chat || !S.worldCur) { b.textContent = "◉ в канон"; return; }
+  b.textContent = worldIsOff(S.worldCur) ? "○ выкл (не грузится)" : "◉ в канон";
+}
 function renderWorld() {
   const w = S.chat ? S.chat.world : {};
   const list = $("#world-list");
   list.innerHTML = "";
   const names = Object.keys(w);
-  if (!names.length) { S.worldCur = null; $("#world-name").value = ""; $("#world-text").value = ""; return; }
+  if (!names.length) { S.worldCur = null; $("#world-name").value = ""; $("#world-text").value = ""; updateWorldToggle(); return; }
   if (!S.worldCur || !(S.worldCur in w)) S.worldCur = names[0];
   for (const n of names) {
     const b = document.createElement("button");
-    b.textContent = n; b.className = n === S.worldCur ? "active" : "";
+    b.textContent = (worldIsOff(n) ? "○ " : "") + n;
+    b.className = (n === S.worldCur ? "active" : "") + (worldIsOff(n) ? " off" : "");
     b.onclick = () => { saveWorldCur(); S.worldCur = n; renderWorld(); };
     list.appendChild(b);
   }
   $("#world-name").value = S.worldCur || "";
   $("#world-text").value = w[S.worldCur] || "";
+  updateWorldToggle();
 }
 function saveWorldCur() {
   if (!S.chat || !S.worldCur) return;
@@ -758,6 +769,14 @@ function init() {
     if (!n || !n.trim()) return;
     const useWeb = confirm("Искать факты в интернете?\nОК — да (точнее, но медленнее)\nОтмена — из знаний модели");
     await loadUniverse(n.trim(), useWeb);
+  };
+  $("#btn-world-toggle").onclick = () => {
+    if (!S.chat || !S.worldCur) return;
+    S.chat.worldOff = S.chat.worldOff || [];
+    const i = S.chat.worldOff.indexOf(S.worldCur);
+    if (i >= 0) S.chat.worldOff.splice(i, 1); else S.chat.worldOff.push(S.worldCur);
+    persist(); renderWorld();
+    toast(i >= 0 ? "Раздел снова грузится в промпт" : "Раздел выключен — в промпт не идёт");
   };
 
   $("#btn-persona-save").onclick = () => { savePersona(); toast("Персона сохранена"); };

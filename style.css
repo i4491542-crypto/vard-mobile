@@ -227,6 +227,7 @@ button.danger { background: transparent; color: var(--danger); border: 1px solid
 .wlist::-webkit-scrollbar { display: none; }
 .wlist button { flex: none; background: transparent; color: var(--muted); border: 1px solid var(--line); }
 .wlist button.active { background: var(--panel2); color: var(--accent); border-color: var(--accent); }
+.wlist button.off { opacity: .5; color: var(--muted); }
 
 /* ---- режимы (sheet) ---- */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 80; display: none; }
