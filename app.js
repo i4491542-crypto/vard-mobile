@@ -153,6 +153,37 @@ function loadJSON(k, def) {
 }
 function saveJSON(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 
+/* --- большое хранилище: IndexedDB (снимает лимит localStorage ~5 МБ) --- */
+let _dbp = null;
+function idb() {
+  if (_dbp) return _dbp;
+  _dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("vard", 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return _dbp;
+}
+async function idbGet(k) {
+  try {
+    const db = await idb();
+    return await new Promise((res, rej) => {
+      const q = db.transaction("kv", "readonly").objectStore("kv").get(k);
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    });
+  } catch (e) { return undefined; }
+}
+async function idbSet(k, v) {
+  try {
+    const db = await idb();
+    return await new Promise((res, rej) => {
+      const q = db.transaction("kv", "readwrite").objectStore("kv").put(v, k);
+      q.onsuccess = () => res(); q.onerror = () => rej(q.error);
+    });
+  } catch (e) { return; }
+}
+
 const rawSet = loadJSON(K_SET, {});
 let SET = Object.assign({}, DEFAULT_SETTINGS, rawSet);
 function migratePrompts(from) {
@@ -167,12 +198,30 @@ function migratePrompts(from) {
   }
 }
 migratePrompts(rawSet);
-let DATA = loadJSON(K_DATA, { chats: {} });
-if (!DATA.chats) DATA.chats = {};
-
+let DATA = { chats: {} };
 let S = { id: null, chat: null, worldCur: null };
 
-function persist() { try { saveJSON(K_DATA, DATA); } catch (e) { toast("Память телефона переполнена — убери лишние разделы", true); } }
+/* загрузка основного стора: сперва IndexedDB, иначе миграция из localStorage */
+async function loadData() {
+  try {
+    const fromIdb = await idbGet(K_DATA);
+    if (fromIdb && typeof fromIdb === "object") { DATA = fromIdb; }
+    else {
+      const ls = loadJSON(K_DATA, null);
+      if (ls && typeof ls === "object") { DATA = ls; idbSet(K_DATA, DATA); }
+    }
+  } catch (e) {}
+  if (!DATA.chats) DATA.chats = {};
+}
+
+/* persist пишет в IndexedDB (без лимита 5 МБ); localStorage держим лишь как маленький запасной слепок */
+function persist() {
+  idbSet(K_DATA, DATA);
+  try {
+    const js = JSON.stringify(DATA);
+    if (js.length < 1500000) localStorage.setItem(K_DATA, js); else localStorage.removeItem(K_DATA);
+  } catch (e) {}
+}
 function persistSet() { saveJSON(K_SET, SET); }
 
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -833,7 +882,9 @@ function importAll(file) {
 }
 
 /* ---------------- init ---------------- */
-function init() {
+async function init() {
+  await loadData();
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   $$("#tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 
   $("#btn-menu").onclick = () => openDrawer(true);
@@ -943,6 +994,7 @@ function init() {
   $("#btn-wipe").onclick = () => {
     if (!confirm("Стереть ВСЁ: игры, мир, персону, промпты, ключ?")) return;
     localStorage.removeItem(K_DATA); localStorage.removeItem(K_SET);
+    try { indexedDB.deleteDatabase("vard"); } catch (e) {}
     location.reload();
   };
 
