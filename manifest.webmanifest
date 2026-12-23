@@ -1,0 +1,15 @@
+{
+  "name": "Vard — РП-мастер",
+  "short_name": "Vard",
+  "description": "Ролевая игра с ИИ-мастером. Работает прямо на телефоне.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0703",
+  "theme_color": "#0a0703",
+  "lang": "ru",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

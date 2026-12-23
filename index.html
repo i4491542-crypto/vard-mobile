@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0703">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Vard — РП-мастер</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <button id="btn-menu" title="Чаты">☰</button>
+    <input id="chat-title" placeholder="Название игры">
+    <button id="btn-new" title="Новая игра">＋</button>
+  </div>
+
+  <nav id="tabs">
+    <button data-tab="chat" class="active">Чат</button>
+    <button data-tab="world">Мир</button>
+    <button data-tab="persona">Персона</button>
+    <button data-tab="memory">Хроника</button>
+    <button data-tab="prompts">Промпты</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+
+  <!-- ЧАТ -->
+  <section id="tab-chat" class="tab active">
+    <div id="messages"></div>
+    <div id="composer">
+      <textarea id="input" placeholder="Твой ход…  («действие» в кавычках, (скобки) — мастеру)"></textarea>
+      <div class="composer-row">
+        <button id="btn-dice" class="ghost" title="Кубы, напр. 2d6+1">▚ кубы</button>
+        <button id="btn-send">Отправить</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- МИР -->
+  <section id="tab-world" class="tab">
+    <div class="wlist" id="world-list"></div>
+    <div class="form" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+      <div class="row" style="margin-bottom:8px;">
+        <button id="btn-world-new" class="ghost">＋ раздел</button>
+        <button id="btn-world-save">Сохранить раздел</button>
+      </div>
+      <input id="world-name" placeholder="Название раздела (canon.md, фракции, магия…)" style="margin-bottom:8px;">
+      <textarea id="world-text" class="tall" style="flex:1;" placeholder="Канон мира. Факты тезисно."></textarea>
+    </div>
+  </section>
+
+  <!-- ПЕРСОНА -->
+  <section id="tab-persona" class="tab">
+    <div class="form scroll">
+      <label>Имя<input id="pe-name" placeholder="Как зовут героя"></label>
+      <label>Внешность<textarea id="pe-appearance"></textarea></label>
+      <label>Характер<textarea id="pe-character"></textarea></label>
+      <label>Умения / навыки<textarea id="pe-skills"></textarea></label>
+      <label>Цели<textarea id="pe-goals"></textarea></label>
+      <label>Заметки<textarea id="pe-notes"></textarea></label>
+      <button id="btn-persona-save">Сохранить персону</button>
+    </div>
+  </section>
+
+  <!-- ХРОНИКА -->
+  <section id="tab-memory" class="tab">
+    <div class="form scroll" style="display:flex; flex-direction:column;">
+      <p class="muted">Долгая память игры: важное, что случилось. Мастер учитывает это всегда.</p>
+      <textarea id="mem-text" class="tall" style="min-height:320px;"></textarea>
+      <div class="row"><button id="btn-memory-save">Сохранить хронику</button></div>
+    </div>
+  </section>
+
+  <!-- ПРОМПТЫ -->
+  <section id="tab-prompts" class="tab">
+    <div class="form scroll">
+      <p class="muted">Правится здесь. Действует сразу.</p>
+      <label>Системный промпт (роль и правила мастера)<textarea id="pr-gm" class="tall"></textarea></label>
+      <label>Стиль и примеры постов<textarea id="pr-style" class="tall"></textarea></label>
+      <label>Памятка (приклеивается в конец каждого запроса)<textarea id="pr-phi"></textarea></label>
+      <button id="btn-prompts-save">Сохранить промпты</button>
+    </div>
+  </section>
+
+  <!-- НАСТРОЙКИ -->
+  <section id="tab-settings" class="tab">
+    <div class="form scroll">
+      <label>Gemini API ключ<input id="s-key" placeholder="ключ из AI Studio"></label>
+      <label>Модель<input id="s-model"></label>
+      <label>Температура (выше = живее; скучно → 1.1–1.3)<input id="s-temp" type="number" step="0.05" min="0" max="2"></label>
+      <label>top_p (пусто = по умолчанию)<input id="s-topp" placeholder="напр. 0.95"></label>
+      <label>top_k (пусто = по умолчанию)<input id="s-topk" placeholder="напр. 40"></label>
+      <label>Размышления модели (0 = выкл)<input id="s-think" type="number" min="0" step="1"></label>
+      <label>Сколько последних сообщений помнить дословно<input id="s-keep" type="number" min="4" max="60"></label>
+      <button id="btn-save-settings">Сохранить настройки</button>
+      <h3>Данные</h3>
+      <p class="muted">Всё хранится в памяти этого браузера. Экспорт — на всякий случай.</p>
+      <div class="row">
+        <button id="btn-export" class="ghost">Экспорт</button>
+        <button id="btn-import" class="ghost">Импорт</button>
+        <button id="btn-wipe" class="danger">Стереть всё</button>
+      </div>
+      <input id="import-file" type="file" accept="application/json" style="display:none">
+      <p class="muted" style="margin-top:14px;">Vard · мобильная версия. ПК не нужен — запросы идут напрямую в Gemini.</p>
+    </div>
+  </section>
+</div>
+
+<div id="drawer-bg"></div>
+<aside id="drawer">
+  <div class="drawer-head">
+    <span class="logo">ВАРД</span>
+    <button id="btn-drawer-close" class="ghost">✕</button>
+  </div>
+  <div id="chat-list"></div>
+</aside>
+
+<div id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
