@@ -514,6 +514,46 @@ async function geminiGenerate(system, messages, temperature, maxTokens, extra) {
   catch (e) { return ""; }
 }
 
+/* ---- библиотека встроенных вселенных ---- */
+async function openLibrary() {
+  if (!S.chat) { toast("Сначала создай игру", true); return; }
+  const list = $("#library-list");
+  list.innerHTML = '<p class="muted" style="padding:10px;">Загружаю список…</p>';
+  $("#library").classList.add("open"); $("#library-bg").classList.add("open");
+  try {
+    const res = await fetch("canon/index.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const items = await res.json();
+    list.innerHTML = "";
+    items.forEach((it) => {
+      const d = document.createElement("div");
+      d.className = "mode-card";
+      d.innerHTML = `<div class="mi">${it.icon || "📄"}</div><div><div class="mn">${esc(it.title)}</div><div class="mb">${esc(it.note || "")}</div></div>`;
+      d.onclick = () => loadLibraryPack(it);
+      list.appendChild(d);
+    });
+  } catch (e) {
+    list.innerHTML = '<p class="muted" style="padding:10px;">Не удалось загрузить библиотеку (' + esc(e.message) + '). Нужен интернет.</p>';
+  }
+}
+function closeLibrary() { $("#library").classList.remove("open"); $("#library-bg").classList.remove("open"); }
+async function loadLibraryPack(it) {
+  closeLibrary();
+  if (!S.chat) return;
+  try {
+    toast("Загружаю «" + it.title + "»…");
+    const res = await fetch("canon/" + it.file, { cache: "no-cache" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    saveWorldCur();
+    S.chat.world = S.chat.world || {};
+    S.chat.world[it.title] = text.trim().slice(0, 600000);
+    S.worldCur = it.title;
+    persist(); switchTab("world"); renderWorld();
+    toast("📚 «" + it.title + "» в Мире — включено в канон");
+  } catch (e) { toast("Не вышло: " + e.message, true); }
+}
+
 /* ---- подтянуть вселенную в справочник мира ---- */
 async function loadUniverse(name, useWeb) {
   if (!SET.key) { toast("Сначала задай ключ Gemini", true); return; }
@@ -644,6 +684,7 @@ function openChat(id) {
   S.id = id; S.chat = DATA.chats[id];
   $("#chat-title").value = S.chat.title || "";
   applyMode(); renderModeBtn();
+  S.worldCur = null;
   renderMessages(); renderWorld(); renderPersona();
   $("#mem-text").value = S.chat.memory || "";
   renderChats(); openDrawer(false);
@@ -683,6 +724,7 @@ function renderWorld() {
 }
 function saveWorldCur() {
   if (!S.chat || !S.worldCur) return;
+  if (!(S.chat.world && S.worldCur in S.chat.world)) return;
   S.chat.world[S.worldCur] = $("#world-text").value;
   persist();
 }
@@ -904,6 +946,9 @@ function init() {
 
   $("#modes-close").onclick = closeModes;
   $("#modes-bg").onclick = closeModes;
+  $("#btn-world-library").onclick = openLibrary;
+  $("#library-close").onclick = closeLibrary;
+  $("#library-bg").onclick = closeLibrary;
 
   document.body.dataset.mode = "base";
   renderChats();

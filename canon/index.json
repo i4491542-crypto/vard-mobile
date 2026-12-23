@@ -1,0 +1,7 @@
+[
+  { "id": "scp", "icon": "▣", "title": "SCP Foundation", "file": "scp.md", "note": "Фонд, аномалии, протоколы сдерживания" },
+  { "id": "nysm", "icon": "🎩", "title": "Иллюзия обмана", "file": "now-you-see-me.md", "note": "Фокусники-грабители, «Око», магические ограбления" },
+  { "id": "titanfall", "icon": "🤖", "title": "Titanfall", "file": "titanfall.md", "note": "Фронтир, пилоты и титаны, IMC и Ополчение" },
+  { "id": "marvel", "icon": "🛡", "title": "Marvel (кино-канон)", "file": "marvel-mcu.md", "note": "КВМ: камни бесконечности, Мстители, фракции" },
+  { "id": "darkreflection", "icon": "🪞", "title": "Тёмное отражение", "file": "dark-reflection.md", "note": "Двойники, зеркальный мир, ужас" }
+]
