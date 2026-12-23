@@ -136,12 +136,51 @@
   <!-- НАСТРОЙКИ -->
   <section id="tab-settings" class="tab">
     <div class="form scroll">
-      <label>Gemini API ключ<input id="s-key" placeholder="ключ из AI Studio"></label>
+      <h3>Мозг (провайдер)</h3>
+      <label>Провайдер
+        <select id="s-provider">
+          <option value="gemini">Gemini (Google)</option>
+          <option value="openai">OpenAI-совместимый (DeepSeek, ProxyAPI, OpenRouter, Groq, Ollama…)</option>
+        </select>
+      </label>
+      <label>Быстрый шаблон
+        <select id="s-preset">
+          <option value="">— выбрать —</option>
+          <option value="proxyapi">ProxyAPI · DeepSeek (рубли, без VPN)</option>
+          <option value="deepseek">DeepSeek официальный</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="groq">Groq</option>
+          <option value="ollama">Локальная Ollama (этот ПК)</option>
+          <option value="gemini">Gemini</option>
+          <option value="custom">Свой endpoint</option>
+        </select>
+      </label>
+      <label>Мои подключения (выбрать сохранённое)
+        <select id="s-conn"></select>
+      </label>
+      <div class="row">
+        <input id="s-connname" placeholder="название (напр. ProxyAPI)" style="flex:1;">
+        <button id="btn-conn-save" class="ghost">Сохранить</button>
+        <button id="btn-conn-del" class="danger">Удалить</button>
+      </div>
       <label>Модель<input id="s-model"></label>
+      <label>Base URL (напр. https://api.proxyapi.ru/v1)<input id="s-base"></label>
+      <label>API-ключ<input id="s-key" placeholder="ключ"></label>
+      <label>Рассуждения (OpenAI-совместимые; «выкл» дешевле)
+        <select id="s-reason">
+          <option value="">не задавать</option>
+          <option value="minimal">minimal (минимум, экономно)</option>
+          <option value="low">low</option>
+          <option value="medium">medium</option>
+          <option value="high">high</option>
+        </select>
+      </label>
+      <p class="muted">Мастеру уходит один и тот же контекст (характер, правила, персонаж, канон, хроника) — независимо от провайдера. У OpenAI-совместимых запрос идёт напрямую по твоему ключу, без гугловских фильтров.</p>
+      <h3>Прочее</h3>
       <label>Температура (выше = живее; скучно → 1.1–1.3)<input id="s-temp" type="number" step="0.05" min="0" max="2"></label>
       <label>top_p (пусто = по умолчанию)<input id="s-topp" placeholder="напр. 0.95"></label>
       <label>top_k (пусто = по умолчанию)<input id="s-topk" placeholder="напр. 40"></label>
-      <label>Размышления модели (0 = выкл)<input id="s-think" type="number" min="0" step="1"></label>
+      <label>Размышления Gemini (0 = выкл)<input id="s-think" type="number" min="0" step="1"></label>
       <label>Сколько последних сообщений помнить дословно<input id="s-keep" type="number" min="4" max="60"></label>
       <label>Авто-хроника: каждые N ходов (0 = выкл)<input id="s-memevery" type="number" min="0" step="1"></label>
       <label class="check"><input id="s-rag" type="checkbox"> Справочник мира — подгружать по запросу (а не весь сразу)</label>

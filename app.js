@@ -192,9 +192,23 @@ const DEFAULT_LIMITS = `# Границы (что допустимо в опис�
 - Это фикция: не романтизируй реальное зло, но и не бойся тёмных тем.`;
 
 const PROMPTS_V = 6; // поднимать при смене промптов по умолчанию
+const PRESETS = {
+  gemini:    { provider: "gemini", base_url: "https://generativelanguage.googleapis.com", model: "gemini-3.5-flash-lite" },
+  proxyapi:  { provider: "openai", base_url: "https://api.proxyapi.ru/v1", model: "deepseek/deepseek-v4.1-flash" },
+  deepseek:  { provider: "openai", base_url: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+  openrouter:{ provider: "openai", base_url: "https://openrouter.ai/api/v1", model: "deepseek/deepseek-chat-v3.1:free" },
+  groq:      { provider: "openai", base_url: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
+  ollama:    { provider: "openai", base_url: "http://127.0.0.1:11434/v1", model: "llama3.1" },
+  custom:    { provider: "openai", base_url: "", model: "" },
+};
+
 const DEFAULT_SETTINGS = {
   key: "",
   model: "gemini-3.5-flash-lite",
+  provider: "gemini",
+  base_url: "https://generativelanguage.googleapis.com",
+  reasoning_effort: "",       // для OpenAI-совместимых: minimal..high ("" = не задавать)
+  conns: [],                  // сохранённые подключения: {name, provider, base_url, model, key}
   temperature: 1.05,
   top_p: null,
   top_k: null,
@@ -590,7 +604,7 @@ function buildBody() {
 }
 
 async function geminiStream(onText) {
-  if (!SET.key) throw new Error("Не задан Gemini API ключ. Открой «Настройки».");
+  if (!SET.key) throw new Error("Не задан API-ключ. Открой «Настройки».");
   const model = SET.model || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(SET.key)}`;
   let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(buildBody()) });
@@ -650,6 +664,103 @@ async function geminiGenerate(system, messages, temperature, maxTokens, extra) {
   catch (e) { return ""; }
 }
 
+/* ---------------- OpenAI-совместимый провайдер (DeepSeek, ProxyAPI, OpenRouter, Groq, Ollama…) ---------------- */
+function isOpenAI() { return (SET.provider || "gemini") === "openai"; }
+function apiBase() {
+  let b = (SET.base_url || "").trim().replace(/\/+$/, "");
+  if (!b) b = isOpenAI() ? "https://api.proxyapi.ru/v1" : "https://generativelanguage.googleapis.com";
+  // если указали только домен — дописываем /v1 там, где это уместно
+  if (isOpenAI() && !/\/v\d+$/.test(b) && !/\/v1\/chat/.test(b)) b += "/v1";
+  return b;
+}
+function oaContents(c) {
+  const out = [];
+  const hist = c.messages.slice(-(SET.keep_recent || 24));
+  for (const m of hist) out.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.content });
+  if (out.length) out[out.length - 1].content += "\n\n" + postHistory();
+  return out;
+}
+function oaBody(stream) {
+  const b = {
+    model: SET.model || "deepseek/deepseek-v4.1-flash",
+    messages: [{ role: "system", content: buildSystem() }].concat(oaContents(S.chat)),
+    temperature: Number(SET.temperature) || 1.0,
+  };
+  if (stream) b.stream = true;
+  if (SET.top_p) b.top_p = Number(SET.top_p);
+  if (SET.reasoning_effort && SET.reasoning_effort.trim()) b.reasoning_effort = SET.reasoning_effort.trim();
+  return b;
+}
+function oaErr(txt) {
+  try { const j = JSON.parse(txt); return "API: " + ((j.error && (j.error.message || j.error)) || j.message || txt); }
+  catch (e) { return "API: " + String(txt).slice(0, 200); }
+}
+async function openaiStream(onText) {
+  if (!SET.key) throw new Error("Не задан API-ключ. Открой «Настройки».");
+  const url = apiBase() + "/chat/completions";
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + SET.key },
+    body: JSON.stringify(oaBody(true)),
+  });
+  if (!res.ok) throw new Error(oaErr(await res.text()));
+  return oaPump(res, onText);
+}
+async function oaPump(res, onText) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", full = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop();
+    for (const line of lines) {
+      const s = line.trim();
+      if (!s.startsWith("data:")) continue;
+      const payload = s.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const obj = JSON.parse(payload);
+        for (const ch of obj.choices || []) {
+          const d = ch.delta || ch.message || {};
+          const txt = (typeof d.content === "string") ? d.content
+            : (Array.isArray(d.content) ? d.content.map((p) => p.text || "").join("") : "");
+          if (txt) { full += txt; onText(full); }
+        }
+      } catch (e) {}
+    }
+  }
+  return full;
+}
+async function openaiGenerate(system, messages, temperature, maxTokens) {
+  if (!SET.key) throw new Error("Не задан API-ключ. Открой «Настройки».");
+  const url = apiBase() + "/chat/completions";
+  const body = {
+    model: SET.model || "deepseek/deepseek-v4.1-flash",
+    messages: [{ role: "system", content: system }].concat(messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }))),
+    temperature,
+  };
+  if (maxTokens) body.max_tokens = maxTokens;
+  if (SET.reasoning_effort && SET.reasoning_effort.trim()) body.reasoning_effort = SET.reasoning_effort.trim();
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + SET.key },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(oaErr(await res.text()));
+  const data = await res.json();
+  try { const msg = data.choices[0].message; return typeof msg.content === "string" ? msg.content : (msg.content || []).map((p) => p.text || "").join(""); }
+  catch (e) { return ""; }
+}
+
+/* ---- диспетчер: один и тот же контекст, разные провайдеры ---- */
+function gmStream(onText) { return isOpenAI() ? openaiStream(onText) : geminiStream(onText); }
+function gmGenerate(system, messages, temperature, maxTokens, extra) {
+  return isOpenAI() ? openaiGenerate(system, messages, temperature, maxTokens) : geminiGenerate(system, messages, temperature, maxTokens, extra);
+}
+
 /* ---- библиотека встроенных вселенных ---- */
 async function openLibrary() {
   if (!S.chat) { toast("Сначала создай игру", true); return; }
@@ -693,7 +804,7 @@ async function loadLibraryPack(it) {
 
 /* ---- подтянуть вселенную в справочник мира ---- */
 async function loadUniverse(name, useWeb) {
-  if (!SET.key) { toast("Сначала задай ключ Gemini", true); return; }
+  if (!SET.key) { toast("Сначала задай API-ключ в «Настройках»", true); return; }
   if (!S.chat) { toast("Сначала создай игру", true); return; }
   toast(useWeb ? "Ищу вселенную в сети…" : "Собираю канон…");
   const sys = "Ты — архивариус сеттингов. Собери ПОДРОБНЫЙ справочник по вселенной для РП-мастера: максимум фактов и " +
@@ -703,7 +814,7 @@ async function loadUniverse(name, useWeb) {
   const user = "Вселенная: " + name + (useWeb ? ". Используй достоверные факты из источников." : "."); 
   let txt = "";
   try {
-    txt = await geminiGenerate(sys, [{ role: "user", content: user }], 0.5, 8192, useWeb ? { tools: [{ google_search: {} }] } : null);
+    txt = await gmGenerate(sys, [{ role: "user", content: user }], 0.5, 8192, useWeb ? { tools: [{ google_search: {} }] } : null);
   } catch (e) { toast(e.message.slice(0, 80), true); return; }
   if (!txt || !txt.trim()) { toast("Пусто. Попробуй другое название", true); return; }
   const key = "Вселенная: " + name;
@@ -737,7 +848,7 @@ async function autoMemory() {
       (st ? "\n\nЛИСТ ПЕРСОНАЖА:\n" + st : "") +
       (jr ? "\n\nЖУРНАЛ СОБЫТИЙ:\n" + jr : "") +
       "\n\nНОВЫЕ ХОДЫ:\n" + recent + "\n\nВерни ОБНОВЛЁННУЮ хронику целиком.";
-    const mem = await geminiGenerate(sys, [{ role: "user", content: user }], 0.3, 900);
+    const mem = await gmGenerate(sys, [{ role: "user", content: user }], 0.3, 900);
     if (mem && mem.trim()) {
       c.memory = mem.trim().slice(0, 6000);
       c.memTick = 0;
@@ -772,7 +883,7 @@ async function send() {
   box.scrollTop = box.scrollHeight;
 
   try {
-    const full = await geminiStream((t) => { tEl.innerHTML = renderRich(t); box.scrollTop = box.scrollHeight; });
+    const full = await gmStream((t) => { tEl.innerHTML = renderRich(t); box.scrollTop = box.scrollHeight; });
     c.messages.push({ id: newId(), role: "assistant", content: full, ts: Date.now() });
     applyMachineBlocks(full);
     persist();
@@ -1025,10 +1136,40 @@ function renderPrompts() {
   $("#pr-style").value = SET.prompts.style || "";
   $("#pr-phi").value = SET.prompts.phi || "";
 }
+function saveConn(notify) {
+  const name = $("#s-connname").value.trim();
+  if (!name) { toast("Дай название подключению", true); return false; }
+  const key = $("#s-key").value.trim();
+  SET.conns = SET.conns || [];
+  let c = SET.conns.find((x) => x.name === name);
+  if (!c) { c = { name }; SET.conns.push(c); }
+  c.provider = $("#s-provider").value || "gemini";
+  c.base_url = $("#s-base").value.trim();
+  c.model = $("#s-model").value.trim();
+  if (key) c.key = key;
+  SET.conn = name;
+  persistSet(); renderConns(); $("#s-conn").value = name;
+  return true;
+}
+function renderConns() {
+  const sel = $("#s-conn");
+  sel.innerHTML = '<option value="">— мои подключения —</option>';
+  (SET.conns || []).forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c.name;
+    o.textContent = c.name + (c.model ? " · " + c.model : "");
+    sel.appendChild(o);
+  });
+  sel.value = SET.conn || "";
+}
 function renderSettings() {
-  $("#s-key").placeholder = SET.key ? "ключ задан (оставь пустым, чтобы не менять)" : "ключ из AI Studio";
-  $("#s-key").value = "";
+  $("#s-provider").value = SET.provider || "gemini";
   $("#s-model").value = SET.model || "";
+  $("#s-base").value = SET.base_url || "";
+  $("#s-reason").value = SET.reasoning_effort || "";
+  $("#s-key").placeholder = SET.key ? "ключ задан (оставь пустым, чтобы не менять)" : "вставь ключ";
+  $("#s-key").value = "";
+  renderConns();
   $("#s-temp").value = SET.temperature ?? 1.05;
   $("#s-topp").value = SET.top_p ?? "";
   $("#s-topk").value = SET.top_k ?? "";
@@ -1181,7 +1322,10 @@ async function init() {
   $("#btn-save-settings").onclick = () => {
     const k = $("#s-key").value.trim();
     if (k) SET.key = k;
-    SET.model = $("#s-model").value.trim() || "gemini-3.5-flash-lite";
+    SET.provider = $("#s-provider").value || "gemini";
+    SET.base_url = $("#s-base").value.trim();
+    SET.model = $("#s-model").value.trim() || (SET.provider === "openai" ? "deepseek/deepseek-v4.1-flash" : "gemini-3.5-flash-lite");
+    SET.reasoning_effort = $("#s-reason").value;
     SET.temperature = parseFloat($("#s-temp").value) || 1.0;
     SET.top_p = $("#s-topp").value.trim() === "" ? null : parseFloat($("#s-topp").value);
     SET.top_k = $("#s-topk").value.trim() === "" ? null : parseInt($("#s-topk").value);
@@ -1191,7 +1335,44 @@ async function init() {
     if (isNaN(SET.mem_every)) SET.mem_every = 6;
     SET.rag = $("#s-rag").checked;
     SET.rag_chars = parseInt($("#s-ragchars").value) || 7000;
+    if ($("#s-connname").value.trim()) saveConn(false);
     persistSet(); renderSettings(); toast("Настройки сохранены");
+  };
+  $("#s-provider").onchange = () => {
+    const p = $("#s-provider").value;
+    if (p === "openai" && /generativelanguage/.test($("#s-base").value)) $("#s-base").value = "https://api.proxyapi.ru/v1";
+    if (p === "openai" && !$("#s-model").value.trim()) $("#s-model").value = "deepseek/deepseek-v4.1-flash";
+    if (p === "gemini" && !/generativelanguage/.test($("#s-base").value)) $("#s-base").value = "https://generativelanguage.googleapis.com";
+  };
+  $("#s-preset").onchange = () => {
+    const p = PRESETS[$("#s-preset").value];
+    if (!p) return;
+    $("#s-provider").value = p.provider;
+    $("#s-base").value = p.base_url;
+    $("#s-model").value = p.model;
+  };
+  $("#btn-conn-save").onclick = () => { if (saveConn(true)) toast("Подключение сохранено"); };
+  $("#btn-conn-del").onclick = () => {
+    const name = $("#s-connname").value.trim() || $("#s-conn").value;
+    if (!name) { toast("Нет названия", true); return; }
+    if (!confirm("Удалить подключение «" + name + "»?")) return;
+    SET.conns = (SET.conns || []).filter((c) => c.name !== name);
+    if (SET.conn === name) SET.conn = "";
+    persistSet(); $("#s-connname").value = ""; renderConns(); toast("Удалено");
+  };
+  $("#s-conn").onchange = () => {
+    const name = $("#s-conn").value;
+    if (!name) return;
+    const c = (SET.conns || []).find((x) => x.name === name);
+    if (!c) return;
+    SET.provider = c.provider || "gemini";
+    SET.base_url = c.base_url || "";
+    SET.model = c.model || "";
+    if (c.key) SET.key = c.key;
+    SET.conn = name;
+    persistSet(); renderSettings();
+    $("#s-conn").value = name;
+    toast("«" + name + "» активно — ключ подставлен");
   };
   $("#btn-export").onclick = exportAll;
   $("#btn-import").onclick = () => $("#import-file").click();
