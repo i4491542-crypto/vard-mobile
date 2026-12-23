@@ -121,6 +121,9 @@
       <label>Размышления модели (0 = выкл)<input id="s-think" type="number" min="0" step="1"></label>
       <label>Сколько последних сообщений помнить дословно<input id="s-keep" type="number" min="4" max="60"></label>
       <label>Авто-хроника: каждые N ходов (0 = выкл)<input id="s-memevery" type="number" min="0" step="1"></label>
+      <label class="check"><input id="s-rag" type="checkbox"> Справочник мира — подгружать по запросу (а не весь сразу)</label>
+      <label>Лимит справочника в промпте, символов<input id="s-ragchars" type="number" min="1500" step="500"></label>
+      <p class="muted">Поиск идёт по твоим словам: в промпт попадают самые релевантные куски канона. Больше лимит — больше фактов, но и токенов.</p>
       <button id="btn-save-settings">Сохранить настройки</button>
       <h3>Данные</h3>
       <p class="muted">Всё хранится в памяти этого браузера. Экспорт — на всякий случай.</p>

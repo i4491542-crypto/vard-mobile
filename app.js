@@ -141,6 +141,8 @@ const DEFAULT_SETTINGS = {
   thinking: 0,
   keep_recent: 24,
   mem_every: 6,
+  rag: true,
+  rag_chars: 7000,
   prompts_v: PROMPTS_V,
   prompts: { gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI },
 };
@@ -359,6 +361,52 @@ function geminiContents(c) {
   return out;
 }
 
+/* ---- лёгкий поиск по канону (RAG без внешних моделей, не тратит токены) ---- */
+const RU_STOP = new Set(("и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда даже ну вдруг ли если уже или ни быть был него до вас нибудь опять уж вам ведь там потом себя ничего ей может они тут где есть надо ней для мы тебя их чем была сам чтоб без будто чего раз тоже себе под будет ж тогда кто этот того потому этого какой совсем ним здесь этом один почти мой тем чтобы нее сейчас были куда зачем всех никогда можно при наконец два об другой хоть после над больше тот через эти нас про всего них какая много разве три эту моя впрочем хорошо свою этой перед иногда лучше чуть том нельзя такой им более всегда конечно всю между").split(" "));
+function terms(s) {
+  return String(s).toLowerCase().split(/[^a-zа-яё0-9]+/i)
+    .filter((w) => w.length > 2 && !RU_STOP.has(w))
+    .map((w) => (w.length > 6 ? w.slice(0, 6) : w));
+}
+function chunkSection(name, text) {
+  const parts = String(text).split(/\n{2,}|\n(?=#)/).map((s) => s.trim()).filter(Boolean);
+  const out = []; let buf = "";
+  for (const p of parts) {
+    if ((buf + "\n" + p).length > 420 && buf) { out.push(buf); buf = p; }
+    else buf = buf ? buf + "\n" + p : p;
+  }
+  if (buf) out.push(buf);
+  return out.map((c) => ({ name, text: c }));
+}
+function retrieveCanon(sections, query, budget) {
+  const qset = new Set(terms(query));
+  const chunks = [];
+  for (const [n, t] of sections) chunks.push(...chunkSection(n, t));
+  const picked = new Set();
+  // всегда берём первую выдержку каждого раздела (обзор), затем — самые релевантные
+  const firstBySec = {}; chunks.forEach((c, i) => { if (!(c.name in firstBySec)) firstBySec[c.name] = i; });
+  const scored = chunks.map((c, i) => {
+    let sc = 0; const seen = new Set();
+    for (const w of terms(c.text)) if (qset.has(w)) { sc += 1 + (seen.has(w) ? 0 : 1); seen.add(w); }
+    return { i, sc };
+  });
+  scored.sort((a, b) => b.sc - a.sc);
+  const order = [];
+  for (const k in firstBySec) order.push(firstBySec[k]);
+  for (const s of scored) order.push(s.i);
+  let used = 0;
+  for (const i of order) {
+    if (picked.has(i)) continue;
+    const c = chunks[i];
+    if (picked.size && used + c.text.length > budget) continue;
+    picked.add(i); used += c.text.length;
+    if (used >= budget) break;
+  }
+  const byName = {};
+  chunks.forEach((c, i) => { if (picked.has(i)) (byName[c.name] = byName[c.name] || []).push(c.text); });
+  return Object.entries(byName).map(([n, arr]) => `## ${n}\n${arr.join("\n\n")}`).join("\n\n");
+}
+
 function buildSystem() {
   const c = S.chat, p = SET.prompts, md = mode();
   const parts = [p.gm.trim()];
@@ -370,10 +418,23 @@ function buildSystem() {
     .map(([k, v]) => `* ${({ name: "Имя", appearance: "Внешность", character: "Характер", skills: "Умения", goals: "Цели", notes: "Заметки" })[k]}: ${v.trim()}`).join("\n");
   if (peTxt) parts.push("# Персонаж игрока\n" + peTxt);
   const off = c.worldOff || [];
-  const worldTxt = Object.entries(c.world || {})
+  const sections = Object.entries(c.world || {})
     .filter(([n, v]) => v && v.trim() && !off.includes(n))
-    .map(([n, v]) => `## ${n}\n${v.trim()}`).join("\n\n");
-  if (worldTxt) parts.push("# Справочник мира — КАНОН (главный источник фактов)\n" + worldTxt);
+    .map(([n, v]) => [n, v.trim()]);
+  if (sections.length) {
+    const total = sections.reduce((a, [, v]) => a + v.length, 0);
+    const budget = Number(SET.rag_chars) || 7000;
+    const useRag = SET.rag !== false && total > budget;
+    let worldTxt;
+    if (useRag) {
+      const q = (c.messages || []).slice(-6).map((m) => m.content).join(" ");
+      worldTxt = retrieveCanon(sections, q, budget);
+      parts.push("# Справочник мира — канон (релевантные выдержки; это ЗАКОН, факты верны)\n" + worldTxt);
+    } else {
+      worldTxt = sections.map(([n, v]) => `## ${n}\n${v}`).join("\n\n");
+      parts.push("# Справочник мира — КАНОН (главный источник фактов)\n" + worldTxt);
+    }
+  }
   if (c.memory && c.memory.trim()) parts.push("# Хроника (что уже было)\n" + c.memory.trim());
   return parts.join("\n\n");
 }
@@ -458,19 +519,19 @@ async function loadUniverse(name, useWeb) {
   if (!SET.key) { toast("Сначала задай ключ Gemini", true); return; }
   if (!S.chat) { toast("Сначала создай игру", true); return; }
   toast(useWeb ? "Ищу вселенную в сети…" : "Собираю канон…");
-  const sys = "Ты — архивариус сеттингов. Дай СЖАТЫЙ справочник для РП-мастера по вселенной. " +
-    "Кратко и метко, только суть, тезисами, без воды и без спойлеров сюжета. Разделы заголовками ##: " +
-    "«Мир», «Законы (магия/техника/правила)», «Фракции», «Персонажи», «Тон». До ~2000 знаков. " +
-    "По-русски. Без разметки [[ ]].";
-  const user = "Вселенная: " + name + (useWeb ? ". Используй достоверные факты." : "."); 
+  const sys = "Ты — архивариус сеттингов. Собери ПОДРОБНЫЙ справочник по вселенной для РП-мастера: максимум фактов и " +
+    "деталей — имена, места, термины, правила, уклад, отношения, но БЕЗ пересказа сюжета и спойлеров. Тезисно, списками. " +
+    "Разделы заголовками ##: «Мир и уклад», «Фон и история», «Законы: магия/технологии/силы», «Фракции и группировки», " +
+    "«Ключевые персонажи», «Места», «Термины и понятия», «Тон и атмосфера». До ~7000 знаков. По-русски. Без разметки [[ ]].";
+  const user = "Вселенная: " + name + (useWeb ? ". Используй достоверные факты из источников." : "."); 
   let txt = "";
   try {
-    txt = await geminiGenerate(sys, [{ role: "user", content: user }], 0.5, 2048, useWeb ? { tools: [{ google_search: {} }] } : null);
+    txt = await geminiGenerate(sys, [{ role: "user", content: user }], 0.5, 8192, useWeb ? { tools: [{ google_search: {} }] } : null);
   } catch (e) { toast(e.message.slice(0, 80), true); return; }
   if (!txt || !txt.trim()) { toast("Пусто. Попробуй другое название", true); return; }
   const key = "Вселенная: " + name;
   S.chat.world = S.chat.world || {};
-  S.chat.world[key] = txt.trim().slice(0, 3000);
+  S.chat.world[key] = txt.trim().slice(0, 9000);
   S.worldCur = key;
   persist(); renderWorld();
   toast("🌌 «" + name + "» в Мире — включено в канон");
@@ -690,6 +751,8 @@ function renderSettings() {
   $("#s-think").value = SET.thinking ?? 0;
   $("#s-keep").value = SET.keep_recent ?? 24;
   $("#s-memevery").value = SET.mem_every ?? 6;
+  $("#s-rag").checked = SET.rag !== false;
+  $("#s-ragchars").value = SET.rag_chars ?? 7000;
 }
 
 /* ---------------- вкладки ---------------- */
@@ -801,6 +864,8 @@ function init() {
     SET.keep_recent = parseInt($("#s-keep").value) || 24;
     SET.mem_every = parseInt($("#s-memevery").value);
     if (isNaN(SET.mem_every)) SET.mem_every = 6;
+    SET.rag = $("#s-rag").checked;
+    SET.rag_chars = parseInt($("#s-ragchars").value) || 7000;
     persistSet(); renderSettings(); toast("Настройки сохранены");
   };
   $("#btn-export").onclick = exportAll;
