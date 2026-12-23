@@ -172,7 +172,7 @@ if (!DATA.chats) DATA.chats = {};
 
 let S = { id: null, chat: null, worldCur: null };
 
-function persist() { saveJSON(K_DATA, DATA); }
+function persist() { try { saveJSON(K_DATA, DATA); } catch (e) { toast("Память телефона переполнена — убери лишние разделы", true); } }
 function persistSet() { saveJSON(K_SET, SET); }
 
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -832,6 +832,25 @@ function init() {
     if (!n || !n.trim()) return;
     const useWeb = confirm("Искать факты в интернете?\nОК — да (точнее, но медленнее)\nОтмена — из знаний модели");
     await loadUniverse(n.trim(), useWeb);
+  };
+  $("#btn-world-import").onclick = () => { if (!S.chat) { toast("Сначала создай игру", true); return; } $("#world-file").click(); };
+  $("#world-file").onchange = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length || !S.chat) return;
+    saveWorldCur();
+    let done = 0;
+    files.forEach((f, idx) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const base = f.name.replace(/\.[^.]+$/, "").trim().slice(0, 60) || ("импорт " + (idx + 1));
+        S.chat.world[base] = String(r.result || "").slice(0, 600000);
+        S.worldCur = base; done++;
+        persist(); renderWorld();
+        if (done === files.length) toast("📥 загружено разделов: " + done + " («" + base + "» показан)");
+      };
+      r.readAsText(f);
+    });
   };
   $("#btn-world-toggle").onclick = () => {
     if (!S.chat || !S.worldCur) return;

@@ -50,11 +50,14 @@
       <div class="row" style="margin-bottom:8px;">
         <button id="btn-world-new" class="ghost">＋ раздел</button>
         <button id="btn-world-load" class="ghost">🌌 вселенная</button>
+        <button id="btn-world-import" class="ghost">📥 файл</button>
         <button id="btn-world-toggle" class="ghost">◉ в канон</button>
         <button id="btn-world-save">Сохранить раздел</button>
       </div>
       <input id="world-name" placeholder="Название раздела (canon.md, фракции, магия…)" style="margin-bottom:8px;">
       <textarea id="world-text" class="tall" style="flex:1;" placeholder="Канон мира. Факты тезисно. Мастер считает это законом."></textarea>
+      <input id="world-file" type="file" accept=".txt,.md,.text,text/plain,text/markdown" multiple style="display:none">
+      <p class="muted" style="margin-top:6px;">📥 файл — залей .txt/.md (хоть весь справочник текстом). Каждый файл станет разделом.</p>
     </div>
   </section>
 
