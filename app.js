@@ -40,7 +40,16 @@ const DEFAULT_GM = `# Ты — РП-мастер
 - БЛОК своей строкой: [[T: заголовок]] [[S: терминал]] [[L: лог]] [[W: тревога]]
   [[CE: врезка по центру]] [[Q: письмо/цитата]] [[M: имя|сообщение]] [[I: пункт]]
   [[TM: 03:14]] [[HR]]
-- ШКАЛА: [[BAR: Энергия 62/100]]   (можно цветом: [[BAR: Тепло 90/100|red]])`;
+- ШКАЛА: [[BAR: Энергия 62/100]]   (можно цветом: [[BAR: Тепло 90/100|red]])
+
+## Состояние героя и журнал (служебные строки)
+В самом конце поста можешь выдать служебные строки — приложение их СТИРАЕТ, игрок их не видит:
+- [[СТАТ: ключ=значение; ключ=значение]] — обнови лист персонажа. Пиши ТОЛЬКО то, что реально
+  изменилось по факту игры (не выдумывай, не повторяй без изменений). Типичные ключи:
+  Здоровье, Состояние, Деньги, Инвентарь, Оружие, Локация, Дата (игровое время), Репутация, Цели, Эффекты.
+- [[ЖУРНАЛ: коротко о важном событии этого хода]] — одна строка.
+Держи «Дата» как игровое время (напр. «3-й день осени»). Номер хода приложение считает само.
+Пример: [[СТАТ: Локация=Порт Гарм; Деньги=12 монет; Дата=4-й день осени]] [[ЖУРНАЛ: добрался до порта Гарма, нашёл Гильдию Часов]]`;
 
 const DEFAULT_STYLE = `# Стиль мастера (образцы)
 
@@ -79,7 +88,7 @@ const DEFAULT_STYLE = `# Стиль мастера (образцы)
 - «Мастер усмехается» — ты не персонаж.
 - Споров и отказов из-за формата.`;
 
-const DEFAULT_PHI = `Памятка (не показывай игроку): ход игрока = НАМЕРЕНИЕ; исход решаешь ты, не поддакивай — цена/частичность/провал; при неоднозначности ОДИН короткий уточняющий вопрос. Окружение от лица игрока; у NPC ремарка-действие строкой + речь в «ёлочках»; ты ведущий, не персонаж (▸). Разметка — свободно и умеренно ([[r: горячее]] [[S: терминал]] [[BAR: Энергия 62/100]]). Держи канон. Не заканчивай «что делаешь дальше?».`;
+const DEFAULT_PHI = `Памятка (не показывай игроку): ход игрока = НАМЕРЕНИЕ; исход решаешь ты, не поддакивай — цена/частичность/провал; при неоднозначности ОДИН короткий уточняющий вопрос. Окружение от лица игрока; у NPC ремарка-действие строкой + речь в «ёлочках»; ты ведущий, не персонаж (▸). Разметка — свободно и умеренно ([[r: горячее]] [[S: терминал]] [[BAR: Энергия 62/100]]). В конце поста — служебные строки [[СТАТ: ключ=значение; …]] и [[ЖУРНАЛ: …]] для листа персонажа и журнала (приложение их сотрёт). Держи канон. Не заканчивай «что делаешь дальше?».`;
 
 /* ---------------- режимы (10 стилей) ---------------- */
 const MODES = [
@@ -133,7 +142,7 @@ const K_SET = "vard_v1_settings";
 const MAX_SECTION = 30 * 1024 * 1024; // до 30 МБ на раздел мира (лор)
 const BIG_EDIT = 800000;              // выше — не грузим в редактор (тормозит браузер)
 
-const PROMPTS_V = 2; // поднимать при смене промптов по умолчанию
+const PROMPTS_V = 3; // поднимать при смене промптов по умолчанию
 const DEFAULT_SETTINGS = {
   key: "",
   model: "gemini-3.5-flash-lite",
@@ -214,6 +223,10 @@ async function loadData() {
     }
   } catch (e) {}
   if (!DATA.chats) DATA.chats = {};
+  for (const id in DATA.chats) {
+    const c = DATA.chats[id];
+    c.state = c.state || {}; c.journal = c.journal || []; c.turn = c.turn || 0;
+  }
 }
 
 /* persist пишет в IndexedDB (без лимита 5 МБ); localStorage держим лишь как маленький запасной слепок */
@@ -234,6 +247,7 @@ function newChat() {
     messages: [], memory: "", memTick: 0, bars: {},
     persona: { name: "", appearance: "", character: "", skills: "", goals: "", notes: "" },
     world: {}, worldOff: [],
+    turn: 0, state: {}, journal: [],
   };
   DATA.chats[id] = c; persist();
   return c;
@@ -314,6 +328,7 @@ const BLOCKS = [
 ];
 function renderRich(s) {
   let h = esc(s);
+  h = h.replace(/\[\[\s*(?:СТАТ|STATE|ЖУРНАЛ|JOURNAL|СТАТ-|STATE-)\s*:\s*[\s\S]*?\]\]/gi, "");
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   h = h.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -479,6 +494,13 @@ function buildSystem() {
   const peTxt = Object.entries(pe).filter(([, v]) => v && v.trim())
     .map(([k, v]) => `* ${({ name: "Имя", appearance: "Внешность", character: "Характер", skills: "Умения", goals: "Цели", notes: "Заметки" })[k]}: ${v.trim()}`).join("\n");
   if (peTxt) parts.push("# Персонаж игрока\n" + peTxt);
+  const st = c.state && Object.keys(c.state).length
+    ? Object.entries(c.state).filter(([, v]) => v !== "" && v != null).map(([k, v]) => `* ${k}: ${v}`).join("\n") : "";
+  if (st) parts.push("# Лист персонажа — текущее состояние (меняй служебной строкой [[СТАТ: ключ=значение; …]])\n" + st);
+  parts.push("# Ход\nСейчас начинается ход № " + ((c.turn || 0) + 1) + ". Держи нумерацию: в хронике и журнале отмечай события номером хода.");
+  const jrec = (c.journal || []).slice(-8);
+  if (jrec.length) parts.push("# Журнал — последние записи (для памяти и поиска по ходам)\n" +
+    jrec.map((e) => `[Ход ${e.turn}${e.date ? " · " + e.date : ""}] ${e.text}`).join("\n"));
   const off = c.worldOff || [];
   const sections = Object.entries(c.world || {})
     .filter(([n, v]) => v && v.trim() && !off.includes(n))
@@ -653,15 +675,21 @@ async function autoMemory() {
   if (c.memTick < every) { persist(); return; }
   memBusy = true;
   try {
+    const clean = (t) => String(t).replace(/\[\[\s*(?:СТАТ|STATE|ЖУРНАЛ|JOURNAL|СТАТ-|STATE-)\s*:\s*[\s\S]*?\]\]/gi, "").trim();
     const recent = c.messages.slice(-every * 2)
-      .map((m) => (m.role === "user" ? "ИГРОК" : "МАСТЕР") + ": " + m.content).join("\n\n");
+      .map((m) => (m.role === "user" ? "ИГРОК" : "МАСТЕР") + ": " + clean(m.content)).join("\n\n");
+    const jr = (c.journal || []).slice(-every * 3).map((e) => `Ход ${e.turn}${e.date ? " · " + e.date : ""}: ${e.text}`).join("\n");
+    const st = Object.entries(c.state || {}).map(([k, v]) => `${k}: ${v}`).join("; ");
     const sys = "Ты ведёшь хронику ролевой игры (долгая память мастера). Кратко, тезисами, без воды и разметки. " +
-      "Сохрани: имена, места, ключевые события, состояния, обещания, угрозы, изменённые факты мира. Убери мелочь. До ~1500 знаков.";
+      "Сохрани: имена, места, ключевые события, состояния, обещания, угрозы, изменённые факты мира. " +
+      "Каждый пункт помечай номером хода [Ход N] и игровой датой, если известна. Убери мелочь. До ~2000 знаков.";
     const user = "ТЕКУЩАЯ ХРОНИКА:\n" + (c.memory || "(пусто)") +
+      (st ? "\n\nЛИСТ ПЕРСОНАЖА:\n" + st : "") +
+      (jr ? "\n\nЖУРНАЛ СОБЫТИЙ:\n" + jr : "") +
       "\n\nНОВЫЕ ХОДЫ:\n" + recent + "\n\nВерни ОБНОВЛЁННУЮ хронику целиком.";
     const mem = await geminiGenerate(sys, [{ role: "user", content: user }], 0.3, 900);
     if (mem && mem.trim()) {
-      c.memory = mem.trim().slice(0, 4000);
+      c.memory = mem.trim().slice(0, 6000);
       c.memTick = 0;
       persist();
       if ($("#tab-memory").classList.contains("active")) $("#mem-text").value = c.memory;
@@ -679,6 +707,7 @@ async function send() {
   if (!c) { toast("Сначала создай игру", true); return; }
   const text = $("#input").value.trim();
   if (!text) return;
+  c.turn = (c.turn || 0) + 1;
   c.messages.push({ id: newId(), role: "user", content: text, ts: Date.now() });
   $("#input").value = "";
   persist(); renderMessages();
@@ -695,8 +724,11 @@ async function send() {
   try {
     const full = await geminiStream((t) => { tEl.innerHTML = renderRich(t); box.scrollTop = box.scrollHeight; });
     c.messages.push({ id: newId(), role: "assistant", content: full, ts: Date.now() });
+    applyMachineBlocks(full);
     persist();
     wrap.remove(); renderMessages();
+    if ($("#tab-journal").classList.contains("active")) renderJournal();
+    if ($("#tab-persona").classList.contains("active")) renderState();
     autoMemory();
   } catch (e) {
     wrap.remove();
@@ -752,6 +784,7 @@ function openChat(id) {
   S.worldCur = null;
   clearCanonCache();
   renderMessages(); renderWorld(); renderPersona();
+  renderState(); renderJournal();
   $("#mem-text").value = S.chat.memory || "";
   renderChats(); openDrawer(false);
 }
@@ -821,6 +854,85 @@ function savePersona() {
   persist();
 }
 
+/* ---------------- лист персонажа (авто) + журнал ---------------- */
+function parseStateBlocks(text) {
+  const res = { sets: [], dels: [], journal: [] };
+  let m;
+  const reSet = /\[\[\s*(?:СТАТ|STATE)\s*:\s*([\s\S]*?)\]\]/gi;
+  while ((m = reSet.exec(text))) {
+    m[1].split(/\s*;\s*|\n/).forEach((part) => {
+      part = part.trim(); if (!part) return;
+      const mm = part.match(/^(.+?)\s*[=:]\s*([\s\S]*)$/);
+      if (mm) res.sets.push([mm[1].trim(), mm[2].trim()]);
+      else if (/^-\s*(.+)$/.test(part)) res.dels.push(part.replace(/^-\s*/, "").trim());
+    });
+  }
+  const reDel = /\[\[\s*(?:СТАТ-|STATE-)\s*:\s*([^\]]+?)\]\]/gi;
+  while ((m = reDel.exec(text))) m[1].split(/\s*[;,]\s*/).forEach((k) => { if (k.trim()) res.dels.push(k.trim()); });
+  const reJ = /\[\[\s*(?:ЖУРНАЛ|JOURNAL)\s*:\s*([^\]]+?)\]\]/gi;
+  while ((m = reJ.exec(text))) if (m[1].trim()) res.journal.push(m[1].trim());
+  return res;
+}
+function applyMachineBlocks(text) {
+  const c = S.chat; if (!c) return false;
+  const r = parseStateBlocks(text);
+  if (!r.sets.length && !r.dels.length && !r.journal.length) return false;
+  c.state = c.state || {};
+  for (const [k, v] of r.sets) c.state[k] = v;
+  for (const k of r.dels) delete c.state[k];
+  c.journal = c.journal || [];
+  const date = c.state["Дата"] || c.state["Время"] || "";
+  for (const t of r.journal) c.journal.push({ turn: c.turn || 0, date, text: t, ts: Date.now() });
+  return true;
+}
+function renderState() {
+  const box = $("#state-list"); if (!box) return;
+  box.innerHTML = "";
+  const s = (S.chat && S.chat.state) || {};
+  const keys = Object.keys(s);
+  if (!keys.length) { box.innerHTML = '<p class="muted">Пока пусто. Мастер заполнит по ходу игры (здоровье, деньги, локация, дата…).</p>'; return; }
+  keys.forEach((k) => {
+    const d = document.createElement("div"); d.className = "staterow";
+    const ki = document.createElement("input"); ki.className = "sk"; ki.value = k;
+    const vi = document.createElement("input"); vi.className = "sv"; vi.value = s[k];
+    const del = document.createElement("button"); del.className = "ghost sdel"; del.textContent = "✕";
+    const commit = () => {
+      if (!S.chat) return;
+      const nk = ki.value.trim(), nv = vi.value;
+      if (!nk) return;
+      if (nk !== k) { delete S.chat.state[k]; }
+      S.chat.state[nk] = nv; persist();
+    };
+    ki.onchange = commit; vi.onchange = commit;
+    del.onclick = () => { if (S.chat) { delete S.chat.state[k]; persist(); renderState(); } };
+    d.append(ki, vi, del); box.appendChild(d);
+  });
+}
+function renderJournal() {
+  const box = $("#journal-list"); if (!box) return;
+  box.innerHTML = "";
+  const j = (S.chat && S.chat.journal) || [];
+  if (!j.length) { box.innerHTML = '<p class="muted">Пока пусто. Ходы, кубы и важные события будут копиться здесь.</p>'; return; }
+  j.slice().reverse().forEach((e, ri) => {
+    const idx = j.length - 1 - ri;
+    const d = document.createElement("div"); d.className = "jrow";
+    const meta = (e.turn ? "Ход " + e.turn : "") + (e.date ? " · " + e.date : "");
+    d.innerHTML = `<span class="jmeta">${esc(meta)}</span><span class="jtext">${esc(e.text)}</span>`;
+    const del = document.createElement("button"); del.className = "ghost jdel"; del.textContent = "✕";
+    del.onclick = () => { S.chat.journal.splice(idx, 1); persist(); renderJournal(); };
+    d.appendChild(del);
+    box.appendChild(d);
+  });
+}
+function addJournalEntry(text) {
+  if (!S.chat) return;
+  S.chat.journal = S.chat.journal || [];
+  const date = (S.chat.state && (S.chat.state["Дата"] || S.chat.state["Время"])) || "";
+  S.chat.journal.push({ turn: S.chat.turn || 0, date, text, ts: Date.now() });
+  persist();
+  if ($("#tab-journal").classList.contains("active")) renderJournal();
+}
+
 /* ---------------- режимы (UI) ---------------- */
 let modesForNew = false;
 function openModes(forNew) {
@@ -882,6 +994,8 @@ function switchTab(name) {
   $$(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
   if (name === "prompts") renderPrompts();
   if (name === "settings") renderSettings();
+  if (name === "persona") { renderPersona(); renderState(); }
+  if (name === "journal") renderJournal();
   if (name === "memory" && S.chat) $("#mem-text").value = S.chat.memory || "";
 }
 
@@ -931,7 +1045,9 @@ async function init() {
     if (!f) return;
     const r = rollDice(f);
     if (!r) { toast("Не понял формулу", true); return; }
-    $("#input").value = `▚ ${r.formula} → [${r.rolls.join(", ")}]${r.mod ? (r.mod > 0 ? " + " + r.mod : " - " + Math.abs(r.mod)) : ""} = ${r.total}`;
+    const line = `▚ ${r.formula} → [${r.rolls.join(", ")}]${r.mod ? (r.mod > 0 ? " + " + r.mod : " - " + Math.abs(r.mod)) : ""} = ${r.total}`;
+    $("#input").value = line;
+    addJournalEntry(line);
     $("#input").focus();
   };
 
@@ -992,6 +1108,14 @@ async function init() {
   };
 
   $("#btn-persona-save").onclick = () => { savePersona(); toast("Персона сохранена"); };
+  $("#btn-state-add").onclick = () => {
+    if (!S.chat) return;
+    S.chat.state = S.chat.state || {};
+    let n = "Поле", i = 1; while (n in S.chat.state) n = "Поле " + (++i);
+    S.chat.state[n] = ""; persist(); renderState();
+  };
+  $("#btn-journal-add").onclick = () => { if (!S.chat) return; const t = prompt("Запись в журнал:"); if (t && t.trim()) addJournalEntry(t.trim()); };
+  $("#btn-journal-clear").onclick = () => { if (S.chat && confirm("Очистить журнал?")) { S.chat.journal = []; persist(); renderJournal(); } };
   $("#btn-memory-save").onclick = () => { if (S.chat) { S.chat.memory = $("#mem-text").value; persist(); toast("Хроника сохранена"); } };
   $("#btn-memory-clear").onclick = () => { if (S.chat && confirm("Очистить хронику?")) { S.chat.memory = ""; S.chat.memTick = 0; $("#mem-text").value = ""; persist(); toast("Хроника очищена"); } };
 

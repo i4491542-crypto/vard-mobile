@@ -14,5 +14,5 @@
   { "id": "now-you-see-me", "icon": "🎩", "title": "Иллюзия обмана", "file": "now-you-see-me.md", "note": "Фокусники-грабители, «Око», магия шоу" },
   { "id": "titanfall", "icon": "🤖", "title": "Titanfall", "file": "titanfall.md", "note": "Фронтир, пилоты и титаны, IMC и Ополчение" },
   { "id": "marvel-mcu", "icon": "🦸", "title": "Marvel (кино-канон)", "file": "marvel-mcu.md", "note": "КВМ: камни, Мстители, мультивселенная" },
-  { "id": "dark-reflection", "icon": "🪞", "title": "Тёмные области", "file": "dark-reflection.md", "note": "Двойники, зеркальный мир, ужас (уточняется)" }
+  { "id": "dark-reflection", "icon": "💊", "title": "Области тьмы (Limitless)", "file": "dark-reflection.md", "note": "NZT-48: гений за день, цена отмены, гонка за таблеткой" }
 ]

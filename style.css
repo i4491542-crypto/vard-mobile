@@ -199,6 +199,23 @@ button.danger { background: transparent; color: var(--danger); border: 1px solid
 .muted { color: var(--muted); text-shadow: none; font-size: 13px; }
 .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 
+/* ---- лист персонажа (авто-состояние) ---- */
+#state-list { display: flex; flex-direction: column; gap: 8px; }
+.staterow { display: flex; gap: 8px; align-items: center; }
+.staterow input { margin-top: 0; }
+.staterow .sk { flex: 0 0 38%; font-weight: 700; color: var(--accent); }
+.staterow .sv { flex: 1 1 auto; }
+.staterow .sdel { flex: 0 0 auto; padding: 6px 10px; }
+
+/* ---- журнал ---- */
+#journal-list { display: flex; flex-direction: column; gap: 8px; }
+.jrow { display: flex; gap: 10px; align-items: baseline; border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 10px; background: var(--panel); }
+.jrow .jmeta { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700;
+  letter-spacing: .5px; white-space: nowrap; }
+.jrow .jtext { flex: 1 1 auto; }
+.jrow .jdel { flex: 0 0 auto; padding: 4px 8px; }
+
 /* ---- legend ---- */
 .legend { margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
 .legend summary { cursor: pointer; color: var(--accent); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }

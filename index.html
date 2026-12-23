@@ -26,6 +26,7 @@
     <button data-tab="world">Мир</button>
     <button data-tab="persona">Персона</button>
     <button data-tab="memory">Хроника</button>
+    <button data-tab="journal">Журнал</button>
     <button data-tab="prompts">Промпты</button>
     <button data-tab="settings">Настройки</button>
   </nav>
@@ -72,6 +73,10 @@
       <label>Цели<textarea id="pe-goals"></textarea></label>
       <label>Заметки<textarea id="pe-notes"></textarea></label>
       <button id="btn-persona-save">Сохранить персону</button>
+      <h3>Лист персонажа (обновляется сам по ходу игры)</h3>
+      <p class="muted">Живое состояние героя: здоровье, деньги, инвентарь, локация, игровая дата и т.п. Мастер правит это по ходу игры; можно поправить и руками.</p>
+      <div id="state-list"></div>
+      <div class="row"><button id="btn-state-add" class="ghost">＋ поле</button></div>
     </div>
   </section>
 
@@ -83,6 +88,18 @@
       <div class="row">
         <button id="btn-memory-save">Сохранить</button>
         <button id="btn-memory-clear" class="danger">Очистить</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ЖУРНАЛ -->
+  <section id="tab-journal" class="tab">
+    <div class="form scroll" style="display:flex; flex-direction:column;">
+      <p class="muted">Журнал: что записано по ходу игры — броски кубов, важные события, с номером хода и игровой датой. Авто-хроника берёт это в долгую память и легко ищет по ходам.</p>
+      <div id="journal-list"></div>
+      <div class="row" style="margin-top:10px;">
+        <button id="btn-journal-add" class="ghost">＋ запись</button>
+        <button id="btn-journal-clear" class="danger">Очистить</button>
       </div>
     </div>
   </section>
@@ -108,6 +125,7 @@
           <code>[[W: тревога]]</code> <code>[[CE: врезка]]</code> <code>[[Q: письмо]]</code>
           <code>[[M: имя|сообщение]]</code> <code>[[I: пункт]]</code> <code>[[TM: 03:14]]</code> <code>[[HR]]</code><br>
           Шкалы: <code>[[BAR: Энергия 62/100]]</code>, можно с цветом <code>[[BAR: Тепло 88/100|red]]</code><br>
+          Служебные (мастер → приложению, игрок их не видит): <code>[[СТАТ: Локация=Порт; Дата=4-й день осени]]</code> обновляет лист персонажа, <code>[[ЖУРНАЛ: что случилось]]</code> пишет в журнал.<br>
           Полные имена тоже работают: <code>[[red: …]]</code>, <code>[[SYS: …]]</code>, <code>[[TITLE: …]]</code> и т.д.
         </p>
       </details>
