@@ -433,20 +433,45 @@ async function pump(res, onText) {
   return full;
 }
 
-async function geminiGenerate(system, messages, temperature, maxTokens) {
+async function geminiGenerate(system, messages, temperature, maxTokens, extra) {
   const model = SET.model || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(SET.key)}`;
-  const body = {
+  const make = (withExtra) => Object.assign({
     contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
     generationConfig: { temperature, maxOutputTokens: maxTokens, thinkingConfig: { thinkingBudget: 0 } },
     safetySettings: SAFETY,
     system_instruction: { parts: [{ text: system }] },
-  };
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }, withExtra && extra ? extra : {});
+  const call = (withExtra) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(make(withExtra)) });
+  let res = await call(true);
+  if (!res.ok && res.status === 400 && extra) res = await call(false); // grounding не поддержан — пробуем без него
   if (!res.ok) throw new Error(errMsg(await res.text()));
   const data = await res.json();
   try { return (data.candidates[0].content.parts || []).map((p) => p.text || "").join(""); }
   catch (e) { return ""; }
+}
+
+/* ---- подтянуть вселенную в справочник мира ---- */
+async function loadUniverse(name, useWeb) {
+  if (!SET.key) { toast("Сначала задай ключ Gemini", true); return; }
+  if (!S.chat) { toast("Сначала создай игру", true); return; }
+  toast(useWeb ? "Ищу вселенную в сети…" : "Собираю канон…");
+  const sys = "Ты — архивариус сеттингов. По вселенной собери справочник для РП-мастера. " +
+    "Строго по сеттингу, БЕЗ пересказа сюжета и спойлеров. Тезисно, фактами. Разделы заголовками ##: " +
+    "«Мир и время», «Законы: магия/технологии/правила», «Ключевые фракции и силы», «Важные персонажи», " +
+    "«Тон и атмосфера», «Что важно знать мастеру». До ~3500 знаков. Пиши по-русски. Без разметки [[ ]].";
+  const user = "Вселенная: " + name + (useWeb ? ". Найди достоверные факты о сеттинге." : "."); 
+  let txt = "";
+  try {
+    txt = await geminiGenerate(sys, [{ role: "user", content: user }], 0.5, 4096, useWeb ? { tools: [{ google_search: {} }] } : null);
+  } catch (e) { toast(e.message.slice(0, 80), true); return; }
+  if (!txt || !txt.trim()) { toast("Пусто. Попробуй другое название", true); return; }
+  const key = "Вселенная: " + name;
+  S.chat.world = S.chat.world || {};
+  S.chat.world[key] = txt.trim().slice(0, 8000);
+  S.worldCur = key;
+  persist(); renderWorld();
+  toast("🌌 «" + name + "» добавлено в Мир");
 }
 
 /* ---------------- авто-хроника ---------------- */
@@ -725,6 +750,14 @@ function init() {
     const n = prompt("Название нового раздела", "lore.md");
     if (!n) return;
     if (S.chat) { saveWorldCur(); S.chat.world[n] = S.chat.world[n] || ""; S.worldCur = n; persist(); renderWorld(); }
+  };
+  $("#btn-world-load").onclick = async () => {
+    if (!S.chat) { toast("Сначала создай игру", true); return; }
+    saveWorldCur();
+    const n = prompt("Вселенная — название (напр. «Иллюзия обмана», Warhammer 40k, SCP):", "");
+    if (!n || !n.trim()) return;
+    const useWeb = confirm("Искать факты в интернете?\nОК — да (точнее, но медленнее)\nОтмена — из знаний модели");
+    await loadUniverse(n.trim(), useWeb);
   };
 
   $("#btn-persona-save").onclick = () => { savePersona(); toast("Персона сохранена"); };
