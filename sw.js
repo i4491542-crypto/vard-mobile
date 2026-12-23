@@ -1,5 +1,5 @@
-/* Кэш оболочки, чтобы приложение открывалось и без сети (запросы к Gemini — всегда онлайн). */
-const CACHE = "vard-v2";
+/* Оболочка офлайн. Логика: сначала сеть (свежая версия), кэш — только запасной. */
+const CACHE = "vard-v3";
 const ASSETS = ["./", "./index.html", "./app.js", "./style.css", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
@@ -15,13 +15,13 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  // запросы к Gemini и прочим внешним API — только сеть, не кэшируем
-  if (url.origin !== location.origin) return;
+  // внешние API (Gemini и пр.) — только сеть, не трогаем
+  if (url.origin !== location.origin || e.request.method !== "GET") return;
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+    fetch(e.request).then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       return res;
-    }).catch(() => caches.match("./index.html")))
+    }).catch(() => caches.match(e.request).then((hit) => hit || caches.match("./index.html")))
   );
 });

@@ -754,6 +754,12 @@ function init() {
   $("#btn-export").onclick = exportAll;
   $("#btn-import").onclick = () => $("#import-file").click();
   $("#import-file").onchange = (e) => { if (e.target.files[0]) importAll(e.target.files[0]); };
+  $("#btn-update").onclick = async () => {
+    try { const regs = await navigator.serviceWorker.getRegistrations(); for (const r of regs) await r.unregister(); } catch (e) {}
+    try { const ks = await caches.keys(); for (const k of ks) await caches.delete(k); } catch (e) {}
+    toast("Обновляю…");
+    location.reload();
+  };
   $("#btn-wipe").onclick = () => {
     if (!confirm("Стереть ВСЁ: игры, мир, персону, промпты, ключ?")) return;
     localStorage.removeItem(K_DATA); localStorage.removeItem(K_SET);
