@@ -204,10 +204,10 @@ const PRESETS = {
 
 const DEFAULT_SETTINGS = {
   key: "",
-  model: "gemini-3.5-flash-lite",
-  provider: "gemini",
-  base_url: "https://generativelanguage.googleapis.com",
-  reasoning_effort: "",       // для OpenAI-совместимых: minimal..high ("" = не задавать)
+  model: "deepseek/deepseek-v4.1-flash",
+  provider: "openai",
+  base_url: "https://api.proxyapi.ru/v1",
+  reasoning_effort: "minimal", // для OpenAI-совместимых: minimal..high ("" = не задавать)
   conns: [],                  // сохранённые подключения: {name, provider, base_url, model, key}
   temperature: 1.05,
   top_p: null,
@@ -1170,6 +1170,13 @@ function renderSettings() {
   $("#s-key").placeholder = SET.key ? "ключ задан (оставь пустым, чтобы не менять)" : "вставь ключ";
   $("#s-key").value = "";
   renderConns();
+  const b = ($("#s-base").value || "");
+  if (/proxyapi/.test(b)) $("#s-preset").value = "proxyapi";
+  else if (/deepseek\.com/.test(b)) $("#s-preset").value = "deepseek";
+  else if (/openrouter/.test(b)) $("#s-preset").value = "openrouter";
+  else if (/groq/.test(b)) $("#s-preset").value = "groq";
+  else if (/11434/.test(b)) $("#s-preset").value = "ollama";
+  else if (/generativelanguage/.test(b)) $("#s-preset").value = "gemini";
   $("#s-temp").value = SET.temperature ?? 1.05;
   $("#s-topp").value = SET.top_p ?? "";
   $("#s-topk").value = SET.top_k ?? "";
@@ -1351,6 +1358,12 @@ async function init() {
     $("#s-base").value = p.base_url;
     $("#s-model").value = p.model;
   };
+  // вставил ключ — сами подставляем DeepSeek/ProxyAPI, если поля пустые
+  $("#s-key").addEventListener("input", () => {
+    if (($("#s-provider").value || "openai") !== "openai") return;
+    if (!$("#s-base").value.trim()) { $("#s-base").value = PRESETS.proxyapi.base_url; $("#s-preset").value = "proxyapi"; }
+    if (!$("#s-model").value.trim()) $("#s-model").value = PRESETS.proxyapi.model;
+  });
   $("#btn-conn-save").onclick = () => { if (saveConn(true)) toast("Подключение сохранено"); };
   $("#btn-conn-del").onclick = () => {
     const name = $("#s-connname").value.trim() || $("#s-conn").value;
