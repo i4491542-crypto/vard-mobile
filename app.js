@@ -130,6 +130,8 @@ function mode() { return MODES.find((m) => m.id === (S.chat && S.chat.mode)) || 
 /* ---------------- хранилище ---------------- */
 const K_DATA = "vard_v1_data";
 const K_SET = "vard_v1_settings";
+const MAX_SECTION = 30 * 1024 * 1024; // до 30 МБ на раздел мира (лор)
+const BIG_EDIT = 800000;              // выше — не грузим в редактор (тормозит браузер)
 
 const PROMPTS_V = 2; // поднимать при смене промптов по умолчанию
 const DEFAULT_SETTINGS = {
@@ -427,16 +429,27 @@ function chunkSection(name, text) {
   if (buf) out.push(buf);
   return out.map((c) => ({ name, text: c }));
 }
+/* кэш нарезки и слов: не пересобираем один и тот же раздел каждый ход (важно для лоров до 30 МБ) */
+const _canonCache = new Map();
+function clearCanonCache() { _canonCache.clear(); }
+function sectionChunks(name, text) {
+  const sig = text.length + "|" + text.slice(0, 48) + "|" + text.slice(-48);
+  const hit = _canonCache.get(name);
+  if (hit && hit.sig === sig) return hit.chunks;
+  const chunks = chunkSection(name, text).map((c) => ({ name: c.name, text: c.text, tset: new Set(terms(c.text)) }));
+  _canonCache.set(name, { sig, chunks });
+  return chunks;
+}
 function retrieveCanon(sections, query, budget) {
   const qset = new Set(terms(query));
   const chunks = [];
-  for (const [n, t] of sections) chunks.push(...chunkSection(n, t));
+  for (const [n, t] of sections) for (const c of sectionChunks(n, t)) chunks.push(c);
   const picked = new Set();
   // всегда берём первую выдержку каждого раздела (обзор), затем — самые релевантные
   const firstBySec = {}; chunks.forEach((c, i) => { if (!(c.name in firstBySec)) firstBySec[c.name] = i; });
   const scored = chunks.map((c, i) => {
-    let sc = 0; const seen = new Set();
-    for (const w of terms(c.text)) if (qset.has(w)) { sc += 1 + (seen.has(w) ? 0 : 1); seen.add(w); }
+    let sc = 0;
+    for (const w of c.tset) if (qset.has(w)) sc++;
     return { i, sc };
   });
   scored.sort((a, b) => b.sc - a.sc);
@@ -598,8 +611,9 @@ async function loadLibraryPack(it) {
     const text = await res.text();
     saveWorldCur();
     S.chat.world = S.chat.world || {};
-    S.chat.world[it.title] = text.trim().slice(0, 600000);
+    S.chat.world[it.title] = text.trim().slice(0, MAX_SECTION);
     S.worldCur = it.title;
+    clearCanonCache();
     persist(); switchTab("world"); renderWorld();
     toast("📚 «" + it.title + "» в Мире — включено в канон");
   } catch (e) { toast("Не вышло: " + e.message, true); }
@@ -736,6 +750,7 @@ function openChat(id) {
   $("#chat-title").value = S.chat.title || "";
   applyMode(); renderModeBtn();
   S.worldCur = null;
+  clearCanonCache();
   renderMessages(); renderWorld(); renderPersona();
   $("#mem-text").value = S.chat.memory || "";
   renderChats(); openDrawer(false);
@@ -770,13 +785,26 @@ function renderWorld() {
     list.appendChild(b);
   }
   $("#world-name").value = S.worldCur || "";
-  $("#world-text").value = w[S.worldCur] || "";
+  const full = w[S.worldCur] || "";
+  if (full.length > BIG_EDIT) {
+    S.worldBig = true;
+    $("#world-text").value = "";
+    $("#world-text").disabled = true;
+    $("#world-text").placeholder = "Большой раздел (" + Math.round(full.length / 1024) + " КБ). В промпт идёт через поиск (RAG). Редактор отключён, чтобы не тормозить.";
+  } else {
+    S.worldBig = false;
+    $("#world-text").disabled = false;
+    $("#world-text").value = full;
+    $("#world-text").placeholder = "Канон мира. Факты тезисно. Мастер считает это законом.";
+  }
   updateWorldToggle();
 }
 function saveWorldCur() {
   if (!S.chat || !S.worldCur) return;
   if (!(S.chat.world && S.worldCur in S.chat.world)) return;
+  if (S.worldBig && S.worldCur) return; // большой раздел не редактируется в поле
   S.chat.world[S.worldCur] = $("#world-text").value;
+  clearCanonCache();
   persist();
 }
 
@@ -911,8 +939,14 @@ async function init() {
     if (!S.chat) return;
     const name = $("#world-name").value.trim();
     if (!name) { toast("Нужно название раздела", true); return; }
-    if (S.worldCur && S.worldCur !== name) delete S.chat.world[S.worldCur];
-    S.worldCur = name; S.chat.world[name] = $("#world-text").value; persist();
+    if (S.worldCur && S.worldCur !== name) {
+      const v = S.chat.world[S.worldCur];
+      delete S.chat.world[S.worldCur];
+      S.chat.world[name] = S.worldBig ? v : $("#world-text").value;
+    } else if (!S.worldBig) {
+      S.chat.world[name] = $("#world-text").value;
+    }
+    S.worldCur = name; clearCanonCache(); persist();
     renderWorld(); toast("Раздел сохранён");
   };
   $("#btn-world-new").onclick = () => {
@@ -939,8 +973,9 @@ async function init() {
       const r = new FileReader();
       r.onload = () => {
         const base = f.name.replace(/\.[^.]+$/, "").trim().slice(0, 60) || ("импорт " + (idx + 1));
-        S.chat.world[base] = String(r.result || "").slice(0, 600000);
+        S.chat.world[base] = String(r.result || "").slice(0, MAX_SECTION);
         S.worldCur = base; done++;
+        clearCanonCache();
         persist(); renderWorld();
         if (done === files.length) toast("📥 загружено разделов: " + done + " («" + base + "» показан)");
       };
