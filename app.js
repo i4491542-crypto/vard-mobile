@@ -1409,7 +1409,10 @@ async function init() {
     try { const regs = await navigator.serviceWorker.getRegistrations(); for (const r of regs) await r.unregister(); } catch (e) {}
     try { const ks = await caches.keys(); for (const k of ks) await caches.delete(k); } catch (e) {}
     toast("Обновляю…");
-    location.reload();
+    // навигация со сбросом кэша — гарантированно тянем свежие файлы
+    const u = new URL(location.href);
+    u.searchParams.set("u", Date.now().toString(36));
+    location.replace(u.toString());
   };
   $("#btn-wipe").onclick = () => {
     if (!confirm("Стереть ВСЁ: игры, мир, персону, промпты, ключ?")) return;

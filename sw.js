@@ -1,5 +1,5 @@
 /* Оболочка офлайн. Логика: сначала сеть (свежая версия), кэш — только запасной. */
-const CACHE = "vard-v3";
+const CACHE = "vard-v4";
 const ASSETS = ["./", "./index.html", "./app.js", "./style.css", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
@@ -18,7 +18,7 @@ self.addEventListener("fetch", (e) => {
   // внешние API (Gemini и пр.) — только сеть, не трогаем
   if (url.origin !== location.origin || e.request.method !== "GET") return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: "no-store" }).then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       return res;
