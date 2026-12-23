@@ -14,5 +14,19 @@
   { "id": "now-you-see-me", "icon": "🎩", "title": "Иллюзия обмана", "file": "now-you-see-me.md", "note": "Фокусники-грабители, «Око», магия шоу" },
   { "id": "titanfall", "icon": "🤖", "title": "Titanfall", "file": "titanfall.md", "note": "Фронтир, пилоты и титаны, IMC и Ополчение" },
   { "id": "marvel-mcu", "icon": "🦸", "title": "Marvel (кино-канон)", "file": "marvel-mcu.md", "note": "КВМ: камни, Мстители, мультивселенная" },
-  { "id": "dark-reflection", "icon": "💊", "title": "Области тьмы (Limitless)", "file": "dark-reflection.md", "note": "NZT-48: гений за день, цена отмены, гонка за таблеткой" }
+  { "id": "dark-reflection", "icon": "💊", "title": "Области тьмы (Limitless)", "file": "dark-reflection.md", "note": "NZT-48: гений за день, цена отмены, гонка за таблеткой" },
+  { "id": "middle-earth", "icon": "🧙", "title": "Средиземье (Толкин)", "file": "middle-earth.md", "note": "Властелин колец, эльфы, Саурон, Кольцо" },
+  { "id": "warcraft", "icon": "⚔", "title": "Warcraft (Азерот)", "file": "warcraft.md", "note": "Орда и Альянс, Легион, Артас, титаны" },
+  { "id": "dragon-age", "icon": "🐉", "title": "Dragon Age (Тедас)", "file": "dragon-age.md", "note": "Маги и храмовники, Серые Стражи, Солас" },
+  { "id": "soulsborne", "icon": "🔥", "title": "Souls (Dark Souls / Elden Ring)", "file": "soulsborne.md", "note": "Погибель, костры, Междуземье, боссы" },
+  { "id": "star-trek", "icon": "🖖", "title": "Star Trek", "file": "star-trek.md", "note": "Звёздный флот, квадранты, дипломатия" },
+  { "id": "matrix", "icon": "🟢", "title": "Матрица", "file": "matrix.md", "note": "Симуляция, Нео, машины, Зион" },
+  { "id": "alien-predator", "icon": "👽", "title": "Чужой и Хищник", "file": "alien-predator.md", "note": "Ксеноморфы, Яутжа, Вейланд-Ютани" },
+  { "id": "cthulhu", "icon": "🐙", "title": "Мифы Ктулху", "file": "cthulhu.md", "note": "Древние, безумие, 1920-е, Некрономикон" },
+  { "id": "terminator", "icon": "🤖", "title": "Терминатор", "file": "terminator.md", "note": "Скайнет, Сопротивление, временные петли" },
+  { "id": "resident-evil", "icon": "🧟", "title": "Resident Evil", "file": "resident-evil.md", "note": "Амбрелла, T-вирус, выживание" },
+  { "id": "the-expanse", "icon": "🚀", "title": "Пространство", "file": "the-expanse.md", "note": "Земля/Марс/Пояс, протомолекула, врата" },
+  { "id": "john-wick", "icon": "🕴", "title": "Джон Уик", "file": "john-wick.md", "note": "Высокий стол, Континенталь, монеты" },
+  { "id": "breaking-bad", "icon": "🧪", "title": "Во все тяжкие", "file": "breaking-bad.md", "note": "Кристалл, картель, Альбукерке, Сол" },
+  { "id": "the-boys", "icon": "🦸", "title": "Пацаны (The Boys)", "file": "the-boys.md", "note": "Vought, Хоумлендер, Compound V, сатира" }
 ]
