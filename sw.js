@@ -1,5 +1,5 @@
 /* Кэш оболочки, чтобы приложение открывалось и без сети (запросы к Gemini — всегда онлайн). */
-const CACHE = "vard-v1";
+const CACHE = "vard-v2";
 const ASSETS = ["./", "./index.html", "./app.js", "./style.css", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {

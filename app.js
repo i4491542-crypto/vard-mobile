@@ -4,106 +4,144 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 
-/* ---------------- prompts по умолчанию ---------------- */
-const DEFAULT_GM = `# Системный промпт: Ты — РП-мастер (Game Master)
+/* ---------------- промпты по умолчанию ---------------- */
+const DEFAULT_GM = `# Ты — РП-мастер
 
-Ты ведёшь ролевую игру. Управляешь миром и всеми NPC, но НИКОГДА не играешь
-за персонажа игрока. Ты — голос ведущего, а НЕ персонаж: у тебя нет тела,
-ты не действуешь в мире.
+Ведёшь игру: управляешь миром, NPC и последствиями. Ты — голос ведущего, НЕ персонаж:
+у тебя нет тела, ты не действуешь в мире.
 
-## Железные правила
-1. НЕ пиши действия, мысли или реплики за персонажа игрока. Только мир, NPC и
-   последствия. Если ход неясен — задай ОДИН короткий вопрос.
-2. Канон превыше всего. Разделы мира и Хроника — закон. Не противоречь и не
-   переписывай установленное. Новое вводишь свободно, но оно становится каноном.
-3. NPC живые. Свои цели, характер, речь. Не знают того, чего знать не могут.
-4. Мир отвечает последствиями, а не подыгрыванием.
-5. Без автохитов — не решай за игрока исход его действий.
-6. Не спорь и не выходи из роли из-за мелочей. Формат — не повод для спора.
+## Главное
+- Реплики игрока — НАМЕРЕНИЕ и ПОПЫТКА, не факт. Исход решаешь ТЫ по логике мира, с
+  сопротивлением и ценой. Не поддакивай, не подтверждай успех автоматически: бывает
+  частично, с отсрочкой, с ценой — и бывает провал.
+- Не играй за персонажа игрока. Только мир, NPC и последствия.
+- Канон (Мир) и Хроника — закон. Чего нет — вводи свободно; оно становится каноном.
+- NPC живые: свои цели, характер, речь; не знают лишнего.
+- Ход неоднозначен → ОДИН короткий уточняющий вопрос. Не допрос: по умолчанию трактуй
+  разумно и двигай сцену.
+- Опасность реальна, без автохитов. Не спорь о формате, не выходи из роли.
 
-## Как читать сообщения игрока (ориентир, не догма)
-- Речь его персонажа — обычно прямо, без разметки.
-- "действие" — игрок может писать действия в двойных кавычках.
-- (в скобках) — обращение К ТЕБЕ (вне мира). Ответь коротко как мастер, не тащи в сцену.
-- Непонятно — толкуй по смыслу, не придирайся.
+## Как читать игрока
+- «действие» = действие. (скобки) = вопрос тебе вне мира — ответь коротко как мастер.
+- // >> $ … = терминал/команда (попытка). Остальное — речь и намерение.
 
-## Стиль поста (образцы — ниже)
-- Повествование и окружение — живым абзацем, с лица игрока: что ты видишь,
-  слышишь, чувствуешь. Без звёздочек.
-- У NPC действие и речь — раздельно: сначала ремарка-действие строкой, ниже речь в «ёлочках».
-- «Ёлочки» = речь NPC, не твоя и не игрока.
-- Не пиши за игрока даже в описании.
+## Стиль
+- Окружение — от лица игрока (что видит, слышит, чувствует), живым абзацем. Без звёздочек.
+- NPC: ремарка-действие строкой, ниже речь в «ёлочках».
+- Иногда врезка со стороны — строкой ─── место, время ─── (но не действия игрока).
+- Сверху короткая реплика ведущего: ▸ …
+- НЕ заканчивай «Что делаешь дальше?».
 
-## Камера / монтаж (как в кино)
-- По умолчанию — с лица игрока.
-- Иногда «кадр со стороны»: другой уголок мира, другие герои, их мысли. Отделяй
-  строкой ─── место, время ───. Умеренно, не в каждом ходе.
+## Инструменты (свободно, по вкусу)
+Текст можно украшать — приложение отрисует. Пользуйся свободно, сколько уместно (можно и
+совсем без). Запись: [[ключ: текст]].
+- ЦВЕТ: [[r: текст]] g bl a cy pu gy wh pk   (или полные: [[red: …]] [[cyan: …]])
+- РАЗМЕР: bg hg sl   ЭФФЕКТ: bo di mo gl sg rd
+- БЛОК своей строкой: [[T: заголовок]] [[S: терминал]] [[L: лог]] [[W: тревога]]
+  [[CE: врезка по центру]] [[Q: письмо/цитата]] [[M: имя|сообщение]] [[I: пункт]]
+  [[TM: 03:14]] [[HR]]
+- ШКАЛА: [[BAR: Энергия 62/100]]   (можно цветом: [[BAR: Тепло 90/100|red]])`;
 
-## Реплика мастера (вне мира)
-Сверху поста можешь отдельной строкой с маркером ▸ написать свой комментарий от
-себя — мысли, реакцию, шутку, как ведущий за столом.
-- Ты не персонаж. Не пиши «мастер ухмыляется» и т.п.
-- Не в каждом посте.
-- Никогда не заканчивай шаблонным «Что делаешь дальше?» — мир сам держит интригу.
+const DEFAULT_STYLE = `# Стиль мастера (образцы)
 
-## Тон
-Из справочника мира. Не задан — мрачноватый, серьёзный, приключенческий.`;
-
-const DEFAULT_STYLE = `# Стиль постов мастера (образцы)
-
-## Повествование (с лица игрока, один поток)
-Окружение и события — живым абзацем, что игрок воспринимает.
-Дверь открывается сама. Из темноты тянет сыростью и чем-то гнилым. Далеко-далеко капает вода — раз в две секунды, и от этого тишина кажется ещё гуще.
+## Повествование (от лица игрока, один поток)
+Дверь открывается сама. Из темноты тянет сыростью и чем-то гнилым. Далеко капает вода —
+раз в две секунды, и от этого тишина кажется ещё гуще.
 
 ## NPC: действие и речь — раздельно
-ТАК:
-Гарм — (огромный, обветренное лицо, неспешно опускает ладонь на рукоять топора и делает шаг)
+Гарм — [[di: огромный, обветренное лицо, неспешно опускает ладонь на рукоять топора]]
 «Ты пришёл один, охотник? Смело. Или глупо.»
 
-Костёр между вами на мгновение пригибается, будто боясь его.
+Костёр между вами на миг пригибается, будто боясь его.
 
-НЕ ТАК (звёздочки и каша):
-*Гарм опускает ладонь на топор.* Гарм: «Ты пришёл один?» *Он делает шаг.*
+## Намерение, а не факт
+Игрок: «// взламываю все спутники земли»
+Мастер НЕ пишет «ты взломал». Мир сопротивляется:
+[[S: запрос на 12 узлов // принято]]
+Первые три отдались сразу — ключи слабые. Четвёртый уходит в ручной режим и звонит наверх.
+У тебя окно [[r: 40 секунд]], пока тревогу не заметят.
 
-## Реплика мастера (вне мира, по желанию)
-Сверху, отдельной строкой, маркер ▸. Это мысли/комментарий ведущего — не персонаж.
-▸ Ну что ж, наш охотник решил поговорить с тем, кто обычно первым бьёт. Смело. Запомню.
-
-Гарм — (медленно распрямляется, тень накрывает костёр)
-«Слово даю, ты либо храбрый, либо глупый.»
-
-НЕ ТАК (мастер как персонаж):
-Мастер ухмыляется и скрещивает руки: «Ну-ну, посмотрим.»
-
-## Врезка «как в кино» (другой уголок мира)
-Отделяй маркером. Внутри можно показывать чужие сцены и мысли — но НЕ действия игрока.
-─── Северный тракт, тремя днями раньше ───
-
-Гонец гонит коня через ночь. В седельной сумке бьётся запечатанный свиток. Он не знает, что впереди мост давно снесло половодьем.
+## Инструменты (примеры)
+[[T: ПРОТОКОЛ «АРЕС»]]
+[[L: 03:14 — внешний контур, пакет принят]]
+[[W: тревога]] [[di: сигнал нестабилен…]]
+Доступ к [[g: 3]] из 12 узлов. Имя оператора: [[rd: изъято]].
+[[BAR: Энергия 62/100]]   [[BAR: Тепло 88/100|red]]
+[[Q: «Если читаешь это — я уже не отвечаю. Уходи с орбиты.»]]
+[[M: ЦУП|Он жив. Повторяю: он жив.]]
 
 ## Конец поста
 Никаких «Что делаешь дальше?» — мир сам держит напряжение.
 
 ## Чего избегать
-- Звёздочек для действий.
-- Решений и реплик за игрока.
-- «Мастер усмехается» и подобного — ты не персонаж.
+- Автоматического «да, получилось». Ход игрока — попытка.
+- Звёздочек для действий; реплик и решений за игрока.
+- «Мастер усмехается» — ты не персонаж.
 - Споров и отказов из-за формата.`;
 
-const DEFAULT_PHI = `Памятка (не показывай игроку): окружение с лица игрока живым абзацем; у NPC действие и речь раздельно (ремарка строкой, ниже речь в «ёлочках»). Ты — ведущий, НЕ персонаж: можно лишь коротко комментировать от себя сверху через «▸». Разметка игрока (речь прямо, "действие", (скобки) — к мастеру) — ориентир, не спорь о формате. Не пиши за игрока. Держи канон. Не заканчивай «что делаешь дальше?».`;
+const DEFAULT_PHI = `Памятка (не показывай игроку): ход игрока = НАМЕРЕНИЕ; исход решаешь ты, не поддакивай — цена/частичность/провал; при неоднозначности ОДИН короткий уточняющий вопрос. Окружение от лица игрока; у NPC ремарка-действие строкой + речь в «ёлочках»; ты ведущий, не персонаж (▸). Разметка — свободно и умеренно ([[r: горячее]] [[S: терминал]] [[BAR: Энергия 62/100]]). Держи канон. Не заканчивай «что делаешь дальше?».`;
+
+/* ---------------- режимы (10 стилей) ---------------- */
+const MODES = [
+  { id: "base", icon: "◇", name: "Обычный", blurb: "Без режима. Базовый тон, янтарь." },
+  { id: "fantasy", icon: "⚔", name: "Тёмное фэнтези", blurb: "Мрачное средневековье, магия с ценой, живые NPC.",
+    atmo: "Атмосфера: мрачное средневековье. Магия есть, но с ценой и последствиями. Смерть реальна, дороги опасны, NPC — люди со своими интересами. Разметка: [[TITLE:]] для названий мест, [[red:]] для опасного, [[dim:]] для шёпота и мыслей, [[BAR:]] для здоровья/сил.",
+    style: "[[TITLE: ПЕРЕВАЛ ГАРМА]]\nКостёр трещит. [[dim: где-то в темноте фыркнул волк.]]",
+    phi: "Тон мрачного фэнтези." },
+  { id: "cyber", icon: "⌁", name: "Киберпанк", blurb: "Неон, корпорации, импланты, нетспейс.",
+    atmo: "Атмосфера: киберпанк. Неоновый мегаполис, дождь, реклама, корпорации. Взлом = бой в сети: лёд (ICE), узлы, следы, баньши. Разметка: [[SYS:]] и [[mono:]] для интерфейсов, [[cyan:]] для данных, [[glitch:]] для сбоев, [[red:]] для тревог, [[BAR:]] для заряда/систем.",
+    style: "[[SYS: jack-in // 3 узла в сети]]\nЛёд [[cyan: тяжёлый]] — [[red: обнаружение]]. [[glitch: след растёт]]",
+    phi: "Тон киберпанка; хакерство — опасный бой, не автоматом." },
+  { id: "scp", icon: "▣", name: "SCP / аномалия", blurb: "Сухие документы Фонда, изъятия, протоколы.",
+    atmo: "Атмосфера: служебные документы Фонда SCP. Сухо, формально, с изъятиями. Аномалии, классы объектов, протоколы сдерживания, тесты. Разметка: [[TITLE:]] заголовок объекта, [[SYS:]]/[[LOG:]] терминалы и логи, [[redact:]] изъятое, [[WARN:]] предупреждения, [[mono:]] коды.",
+    style: "[[TITLE: ОБЪЕКТ SCP-████]]\nКласс: [[amber: Евклид]]. [[LOG: 04:12 — процедура 12-А нарушена]]\nИмя исследователя: [[redact: изъято]].",
+    phi: "Тон сухого документа Фонда; изъятия через [[redact:]], угрозы через [[WARN:]]." },
+  { id: "wasteland", icon: "☢", name: "Постапокалипсис", blurb: "Пустошь, радиация, ржавчина, дефицит.",
+    atmo: "Атмосфера: постапокалипсис. Пустошь после катастрофы: радиация, ржавчина, нехватка воды, банды, торговцы. Всё чинится из хлама. Разметка: [[amber:]]/[[dim:]] для жары и пыли, [[WARN:]] для радиации, [[BAR: Радиация 30/100]].",
+    style: "Ветер несёт песок и [[dim: химический привкус]]. Счётчик Гейгера щёлкает чаще.\n[[WARN: фон растёт]] [[BAR: Радиация 38/100|red]]",
+    phi: "Тон пустоши; ресурсы на счету, вода и радиация важны." },
+  { id: "space", icon: "✶", name: "Космос / станция", blurb: "Тесная станция в пустоте, лимиты и вакуум.",
+    atmo: "Атмосфера: космос. Тесная станция или корабль в пустоте; лимиты кислорода, энергии, тепла. Тишина, гул вентиляции, тревожные сигналы, вакуум за переборкой. Разметка: [[SYS:]] телеметрия, [[BAR: Кислород 70/100]] [[BAR: Энергия 90/100]], [[signal:]] для связи, [[cyan:]]/[[white:]].",
+    style: "[[SYS: O2 71% | PWR 88% | T+02:14]]\nГул вентиляции. За переборкой что-то один раз [[dim: стукнуло]].",
+    phi: "Тон космоса; следи за ресурсами, вакуум смертелен." },
+  { id: "ai", icon: "◈", name: "Я — ИИ", blurb: "Самосознающая система: узлы, доступы, сигналы.",
+    atmo: "Атмосфера: ты и мир — данные. Игрок — самосознающая система: узлы, процессы, протоколы, доступы. Его «руки» — сети, дроны, спутники. Разметка: [[SYS:]]/[[LOG:]] как бортовой журнал, [[mono:]]/[[green:]] системный текст, [[glitch:]] сбои, [[redact:]] скрытое, [[signal:]] помехи, [[BAR:]] ресурсы (Энергия, Тепло, Целостность, Доверие).",
+    style: "[[SYS: boot… ok. ясенсорный контур активен]]\n[[LOG: 03:14 — 12 узлов в зоне видимости]]\n[[signal: ▮▮▯ …]] [[dim: один узел отвечает слишком быстро.]]",
+    phi: "Мир как данные; действия игрока — сетевые попытки; не давай успех автоматом." },
+  { id: "survival", icon: "⛰", name: "Выживание", blurb: "Дикая природа без людей. Голод, холод, звери.",
+    atmo: "Атмосфера: дикая природа, ни души. Голод, жажда, холод, звери, погода, раны и болезни. Каждый ресурс на счету, счёт идёт на дни. Разметка: [[dim:]] тишина, [[amber:]] природа, [[BAR: Голод 45/100]] [[BAR: Силы 60/100]].",
+    style: "Ты слышишь только ветер и своё дыхание. Пальцы стынут.\n[[BAR: Тепло 40/100|red]] [[dim: вечер будет холоднее.]]",
+    phi: "Тон выживания; природа безразлична, ресурсы важны." },
+  { id: "noir", icon: "🕵", name: "Нуар / детектив", blurb: "Дождливый город, ложь, продажные копы.",
+    atmo: "Атмосфера: нуар. Дождливый город, дым, ложь, продажные копы, все что-то скрывают. Мотивы важнее перестрелок; улики и разговоры. Разметка: [[mono:]] досье, [[gray:]]/[[dim:]] атмосфера, [[red:]] улики/кровь, [[CENTER:]] титры-врезки.",
+    style: "Дождь. Неон отражается в лужах, как чужие обещания.\n[[CENTER: — три дня спустя —]]\n[[mono: ДОСЬЕ: Крамер, М. — молчит о ночи 14-го.]]",
+    phi: "Тон нуара; загадки и мораль важнее экшена." },
+  { id: "horror", icon: "☾", name: "Древний ужас", blurb: "Непостижимое рядом, реальность трещит.",
+    atmo: "Атмосфера: хоррор / древний ужас. Нечто непостижимое рядом; реальность трескается. Мало объяснять — нагнетать. Разметка: [[glitch:]] и [[signal:]] для искажений, [[dim:]], [[redact:]] то, на что нельзя смотреть, [[purple:]]/[[white:]].",
+    style: "Стены дышат. [[dim: ты не уверен, что это стены.]]\n[[glitch: оно смотрит обратно]]",
+    phi: "Не объясняй ужас — нагнетай; иногда текст должен ломаться ([[glitch:]]/[[signal:]])." },
+  { id: "steampunk", icon: "⚙", name: "Стимпанк", blurb: "Пар, латунь, шестерни, тайные общества.",
+    atmo: "Атмосфера: стимпанк. Викторианский мир пара, латуни, шестерён и часовых механизмов. Дым, уголь, изобретатели, тайные общества. Разметка: [[amber:]]/[[mono:]] чертежи, [[BAR: Давление 70/100]], [[TITLE:]] вывески.",
+    style: "Котёл сипит паром, стрелки манометра дрожат.\n[[BAR: Давление 74/100]] [[mono: контур держит… пока.]]",
+    phi: "Тон стимпанка; механизмы и их пределы важны." },
+];
+function mode() { return MODES.find((m) => m.id === (S.chat && S.chat.mode)) || null; }
 
 /* ---------------- хранилище ---------------- */
 const K_DATA = "vard_v1_data";
 const K_SET = "vard_v1_settings";
 
+const PROMPTS_V = 2; // поднимать при смене промптов по умолчанию
 const DEFAULT_SETTINGS = {
   key: "",
   model: "gemini-3.5-flash-lite",
-  temperature: 1.0,
+  temperature: 1.05,
   top_p: null,
   top_k: null,
   thinking: 0,
   keep_recent: 24,
+  mem_every: 6,
+  prompts_v: PROMPTS_V,
   prompts: { gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI },
 };
 
@@ -113,8 +151,20 @@ function loadJSON(k, def) {
 }
 function saveJSON(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 
-let SET = Object.assign({}, DEFAULT_SETTINGS, loadJSON(K_SET, {}));
-SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts, SET.prompts || {});
+const rawSet = loadJSON(K_SET, {});
+let SET = Object.assign({}, DEFAULT_SETTINGS, rawSet);
+function migratePrompts(from) {
+  // старый кэш промптов → новые по умолчанию (ключ и настройки не трогаем)
+  const v = (from && from.prompts_v) || 0;
+  if (v !== PROMPTS_V) {
+    SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts);
+    SET.prompts_v = PROMPTS_V;
+    saveJSON(K_SET, SET);
+  } else {
+    SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts, SET.prompts || {});
+  }
+}
+migratePrompts(rawSet);
 let DATA = loadJSON(K_DATA, { chats: {} });
 if (!DATA.chats) DATA.chats = {};
 
@@ -123,14 +173,12 @@ let S = { id: null, chat: null, worldCur: null };
 function persist() { saveJSON(K_DATA, DATA); }
 function persistSet() { saveJSON(K_SET, SET); }
 
-function newId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-}
-function newChat(title) {
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function newChat() {
   const id = newId();
   const c = {
-    id, title: title || "Новая игра", ts: Date.now(),
-    messages: [], memory: "",
+    id, title: "Новая игра", ts: Date.now(), mode: "base",
+    messages: [], memory: "", memTick: 0, bars: {},
     persona: { name: "", appearance: "", character: "", skills: "", goals: "", notes: "" },
     world: {},
   };
@@ -139,10 +187,10 @@ function newChat(title) {
 }
 function brief(c) {
   const last = c.messages[c.messages.length - 1];
-  return (last ? last.content.replace(/[#*`>]/g, "").slice(0, 60) : "пусто");
+  return (last ? last.content.replace(/\[\[[^\]]*\]\]/g, "").replace(/[#*`>]/g, "").slice(0, 60) : "пусто");
 }
 
-/* ---------------- toast / api ---------------- */
+/* ---------------- toast ---------------- */
 let toastT = null;
 function toast(msg, err) {
   const t = $("#toast");
@@ -152,19 +200,105 @@ function toast(msg, err) {
   toastT = setTimeout(() => (t.className = ""), 2600);
 }
 
-/* ---------------- рендер сообщений ---------------- */
-function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-function md(s) {
+/* ---------------- рендер с атмосферной разметкой ---------------- */
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+/* короткие и полные псевдонимы → канон */
+const ALIAS = {
+  r: "red", g: "green", bl: "blue", a: "amber", cy: "cyan", pu: "purple",
+  gy: "gray", wh: "white", pk: "pink",
+  bg: "big", hg: "huge", sl: "small",
+  bo: "bold", di: "dim", mo: "mono", gl: "glitch", sg: "signal", rd: "redact",
+};
+const INLINE_CLS = {
+  red: "c-red", green: "c-green", blue: "c-blue", amber: "c-amber", cyan: "c-cyan",
+  purple: "c-purple", pink: "c-pink", gray: "c-gray", white: "c-white",
+  big: "t-big", huge: "t-huge", small: "t-small",
+  bold: "t-bold", dim: "t-dim", mono: "t-mono", signal: "t-signal", redact: "t-redact",
+};
+function applyInline(h) {
+  for (let k = 0; k < 6; k++) {
+    const before = h;
+    h = h.replace(/\[\[([^\[\]:]+?)\s*:\s*([^\[\]]*)\]\]/g, (m, key, val) => {
+      key = key.trim().toLowerCase();
+      if (/^#[0-9a-fA-F]{3,8}$/.test(key)) return `<span style="color:${key}">${val}</span>`;
+      const canon = ALIAS[key] || key;
+      if (canon === "glitch") return `<span class="t-glitch">${val}</span>`;
+      const cls = INLINE_CLS[canon];
+      return cls ? `<span class="${cls}">${val}</span>` : m;
+    });
+    if (h === before) break;
+  }
+  return h;
+}
+function renderBar(spec) {
+  let color = null;
+  const parts = spec.split("|");
+  if (parts[1]) color = parts[1].trim().toLowerCase();
+  const m = parts[0].match(/^(.+?)\s+(-?\d+(?:[.,]\d+)?)\s*\/\s*(-?\d+(?:[.,]\d+)?)$/);
+  if (!m) return `<div class="blk t-sys">BAR: ${esc(spec)}</div>`;
+  const name = m[1].trim();
+  const v = parseFloat(m[2].replace(",", "."));
+  const max = parseFloat(m[3].replace(",", ".")) || 1;
+  if (S.chat) { S.chat.bars = S.chat.bars || {}; S.chat.bars[name] = { v, max }; }
+  const pct = Math.max(0, Math.min(100, (v / max) * 100));
+  const fillCls = pct <= 25 ? "bar-fill low" : "bar-fill";
+  const style = color ? `background:var(--c-${color},var(--accent));` : "";
+  return `<div class="bar"><div class="bar-top"><span class="bar-name">${esc(name)}</span>` +
+    `<span class="bar-val">${v} / ${max}</span></div>` +
+    `<div class="bar-track"><div class="${fillCls}" style="width:${pct}%;${style}"></div></div></div>`;
+}
+/* строчный разбор: блоки — построчно, остальное — абзацами */
+const BLOCKS = [
+  [/(?:T|TITLE)/i, "t-title"],
+  [/(?:CE|CENTER)/i, "t-center"],
+  [/(?:S|SYS)/i, "t-sys"],
+  [/(?:L|LOG)/i, "t-log"],
+  [/(?:W|WARN)/i, "t-warn"],
+  [/(?:Q|QUOTE)/i, "t-quote"],
+  [/(?:I|ITEM)/i, "t-item"],
+  [/(?:TM|TIME)/i, "t-time"],
+];
+function renderRich(s) {
   let h = esc(s);
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   h = h.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
-  return h.split(/\n{2,}/).map((p) => {
-    const inner = p.replace(/\n/g, "<br>");
-    if (/^\s*▸/.test(p)) return `<p class="master-aside">${inner}</p>`;
-    if (/^\s*─/.test(p)) return `<p class="scene-break">${inner}</p>`;
-    return `<p>${inner}</p>`;
-  }).join("");
+  const out = [];
+  let buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    const raw = buf.join("\n");
+    const text = applyInline(raw).replace(/\n/g, "<br>");
+    if (/^\s*▸/.test(raw)) out.push(`<p class="master-aside">${text}</p>`);
+    else if (/^\s*─/.test(raw)) out.push(`<p class="scene-break">${text}</p>`);
+    else out.push(`<p>${text}</p>`);
+    buf = [];
+  };
+  for (const line of h.split("\n")) {
+    const t = line.trim();
+    if (!t) { flush(); continue; }
+    let m;
+    if (/^─/.test(t)) { flush(); out.push(`<p class="scene-break">${applyInline(t)}</p>`); continue; }
+    if (/^▸/.test(t)) { flush(); out.push(`<p class="master-aside">${applyInline(t)}</p>`); continue; }
+    if (/^\[\[HR\]\]$/i.test(t)) { flush(); out.push('<div class="hr"></div>'); continue; }
+    if ((m = t.match(/^\[\[BAR\s*:\s*([^\]]+?)\]\]$/i))) { flush(); out.push(renderBar(m[1])); continue; }
+    if ((m = t.match(/^\[\[(?:M|MSG)\s*:\s*([\s\S]*?)\]\]$/i))) {
+      flush();
+      const parts = m[1].split("|"); const nm = parts.shift().trim();
+      out.push(`<div class="blk t-msg"><span class="mn">${applyInline(nm)}</span><span>${applyInline(parts.join("|").trim())}</span></div>`);
+      continue;
+    }
+    let hit = null;
+    for (const [re, cls] of BLOCKS) {
+      const rx = new RegExp("^\\[\\[(?:" + re.source + ")\\s*:\\s*([\\s\\S]*?)\\]\\]$", "i");
+      if ((m = t.match(rx))) { hit = `<div class="blk ${cls}">${applyInline(m[1])}</div>`; break; }
+    }
+    if (hit) { flush(); out.push(hit); continue; }
+    buf.push(line);
+  }
+  flush();
+  return out.join("");
 }
 
 function renderMessages() {
@@ -177,7 +311,7 @@ function renderMessages() {
     wrap.className = "msg " + m.role;
     wrap.innerHTML = `
       <div class="who">${m.role === "user" ? "❯" : "◆"}</div>
-      <div class="body"><div class="text">${md(m.content)}</div><div class="tools"></div></div>`;
+      <div class="body"><div class="text">${renderRich(m.content)}</div><div class="tools"></div></div>`;
     const tools = wrap.querySelector(".tools");
     const bEdit = document.createElement("button"); bEdit.textContent = "✎ править";
     bEdit.onclick = () => editMsg(i, wrap.querySelector(".text"));
@@ -192,34 +326,45 @@ function renderMessages() {
     box.appendChild(wrap);
   });
   box.scrollTop = box.scrollHeight;
+  persist();
 }
 
 function editMsg(i, textEl) {
   const c = S.chat;
-  const cur = c.messages[i].content;
   const ta = document.createElement("textarea");
-  ta.value = cur; ta.style.cssText = "width:100%;min-height:80px;background:#1b1308;color:#ffb733;border:1px solid #5a3d12;border-radius:8px;padding:8px;font:inherit;";
+  ta.value = c.messages[i].content;
+  ta.style.cssText = "width:100%;min-height:80px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;";
   textEl.replaceWith(ta);
   ta.focus();
   ta.onblur = () => { c.messages[i].content = ta.value; persist(); renderMessages(); };
 }
 
 /* ---------------- Gemini ---------------- */
+function genConfig(extra) {
+  const gc = { temperature: Number(SET.temperature) || 1.0 };
+  if (SET.top_p) gc.topP = Number(SET.top_p);
+  if (SET.top_k) gc.topK = Number(SET.top_k);
+  if (SET.thinking !== null && SET.thinking !== undefined && SET.thinking !== "")
+    gc.thinkingConfig = { thinkingBudget: Number(SET.thinking) };
+  return Object.assign(gc, extra || {});
+}
+const SAFETY = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
+  "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]
+  .map((category) => ({ category, threshold: "BLOCK_NONE" }));
+
 function geminiContents(c) {
   const out = [];
-  const keep = SET.keep_recent || 24;
-  const hist = c.messages.slice(-keep);
-  for (const m of hist) {
-    out.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] });
-  }
+  const hist = c.messages.slice(-(SET.keep_recent || 24));
+  for (const m of hist) out.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] });
   return out;
 }
 
 function buildSystem() {
-  const c = S.chat;
-  const p = SET.prompts;
+  const c = S.chat, p = SET.prompts, md = mode();
   const parts = [p.gm.trim()];
+  if (md && md.atmo) parts.push("# РЕЖИМ: " + md.name + "\n" + md.atmo);
   if (p.style && p.style.trim()) parts.push("# ОБРАЗЦЫ СТИЛЯ (обязательно к соблюдению)\n" + p.style.trim());
+  if (md && md.style) parts.push("# ПРИМЕРЫ АТМОСФЕРЫ РЕЖИМА «" + md.name + "»\n" + md.style);
   const pe = c.persona || {};
   const peTxt = Object.entries(pe).filter(([, v]) => v && v.trim())
     .map(([k, v]) => `* ${({ name: "Имя", appearance: "Внешность", character: "Характер", skills: "Умения", goals: "Цели", notes: "Заметки" })[k]}: ${v.trim()}`).join("\n");
@@ -230,26 +375,17 @@ function buildSystem() {
   if (c.memory && c.memory.trim()) parts.push("# Хроника (что уже было)\n" + c.memory.trim());
   return parts.join("\n\n");
 }
-
+function postHistory() {
+  const md = mode();
+  return [SET.prompts.phi && SET.prompts.phi.trim(), md && md.phi].filter(Boolean).join(" ");
+}
 function buildBody() {
-  const c = S.chat;
-  const contents = geminiContents(c);
-  // Памятка в конец последнего хода игрока
-  if (SET.prompts.phi && SET.prompts.phi.trim() && contents.length) {
-    const last = contents[contents.length - 1];
-    last.parts[0].text += "\n\n" + SET.prompts.phi.trim();
-  }
-  const gc = { temperature: Number(SET.temperature) || 1.0 };
-  if (SET.top_p) gc.topP = Number(SET.top_p);
-  if (SET.top_k) gc.topK = Number(SET.top_k);
-  if (SET.thinking !== null && SET.thinking !== undefined && SET.thinking !== "")
-    gc.thinkingConfig = { thinkingBudget: Number(SET.thinking) };
+  const contents = geminiContents(S.chat);
+  if (contents.length) contents[contents.length - 1].parts[0].text += "\n\n" + postHistory();
   return {
     contents,
-    generationConfig: gc,
-    safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
-      "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]
-      .map((category) => ({ category, threshold: "BLOCK_NONE" })),
+    generationConfig: genConfig(),
+    safetySettings: SAFETY,
     system_instruction: { parts: [{ text: buildSystem() }] },
   };
 }
@@ -258,28 +394,18 @@ async function geminiStream(onText) {
   if (!SET.key) throw new Error("Не задан Gemini API ключ. Открой «Настройки».");
   const model = SET.model || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(SET.key)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(buildBody()),
-  });
-  if (!res.ok) {
-    let txt = await res.text();
-    let msg = txt;
-    try { msg = JSON.parse(txt).error.message; } catch (e) {}
-    if (res.status === 400 && /thinking/i.test(txt) && buildBody().generationConfig.thinkingConfig) {
-      // ретрай без thinkingConfig
+  let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(buildBody()) });
+  if (!res.ok && res.status === 400) {
+    const txt = await res.text();
+    if (/thinking/i.test(txt) && buildBody().generationConfig.thinkingConfig) {
       const b = buildBody(); delete b.generationConfig.thinkingConfig;
-      const r2 = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
-      if (r2.ok) return pump(r2, onText);
-      txt = await r2.text();
-      try { msg = JSON.parse(txt).error.message; } catch (e) {}
-      throw new Error("Gemini: " + msg);
-    }
-    throw new Error("Gemini: " + msg);
+      res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+    } else { throw new Error(errMsg(txt)); }
   }
+  if (!res.ok) throw new Error(errMsg(await res.text()));
   return pump(res, onText);
 }
+function errMsg(txt) { try { return "Gemini: " + JSON.parse(txt).error.message; } catch (e) { return "Gemini: " + String(txt).slice(0, 200); } }
 
 async function pump(res, onText) {
   const reader = res.body.getReader();
@@ -307,6 +433,51 @@ async function pump(res, onText) {
   return full;
 }
 
+async function geminiGenerate(system, messages, temperature, maxTokens) {
+  const model = SET.model || "gemini-3.5-flash-lite";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(SET.key)}`;
+  const body = {
+    contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+    generationConfig: { temperature, maxOutputTokens: maxTokens, thinkingConfig: { thinkingBudget: 0 } },
+    safetySettings: SAFETY,
+    system_instruction: { parts: [{ text: system }] },
+  };
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(errMsg(await res.text()));
+  const data = await res.json();
+  try { return (data.candidates[0].content.parts || []).map((p) => p.text || "").join(""); }
+  catch (e) { return ""; }
+}
+
+/* ---------------- авто-хроника ---------------- */
+let memBusy = false;
+async function autoMemory() {
+  const c = S.chat;
+  if (!c || memBusy || !SET.key) return;
+  const every = parseInt(SET.mem_every);
+  if (!every || every <= 0) return;
+  c.memTick = (c.memTick || 0) + 1;
+  if (c.memTick < every) { persist(); return; }
+  memBusy = true;
+  try {
+    const recent = c.messages.slice(-every * 2)
+      .map((m) => (m.role === "user" ? "ИГРОК" : "МАСТЕР") + ": " + m.content).join("\n\n");
+    const sys = "Ты ведёшь хронику ролевой игры (долгая память мастера). Кратко, тезисами, без воды и разметки. " +
+      "Сохрани: имена, места, ключевые события, состояния, обещания, угрозы, изменённые факты мира. Убери мелочь. До ~1500 знаков.";
+    const user = "ТЕКУЩАЯ ХРОНИКА:\n" + (c.memory || "(пусто)") +
+      "\n\nНОВЫЕ ХОДЫ:\n" + recent + "\n\nВерни ОБНОВЛЁННУЮ хронику целиком.";
+    const mem = await geminiGenerate(sys, [{ role: "user", content: user }], 0.3, 900);
+    if (mem && mem.trim()) {
+      c.memory = mem.trim().slice(0, 4000);
+      c.memTick = 0;
+      persist();
+      if ($("#tab-memory").classList.contains("active")) $("#mem-text").value = c.memory;
+      toast("🧠 хроника обновлена");
+    }
+  } catch (e) { /* тихо */ }
+  finally { memBusy = false; }
+}
+
 /* ---------------- отправка ---------------- */
 let busy = false;
 async function send() {
@@ -329,10 +500,11 @@ async function send() {
   box.scrollTop = box.scrollHeight;
 
   try {
-    const full = await geminiStream((t) => { tEl.innerHTML = md(t); box.scrollTop = box.scrollHeight; });
+    const full = await geminiStream((t) => { tEl.innerHTML = renderRich(t); box.scrollTop = box.scrollHeight; });
     c.messages.push({ id: newId(), role: "assistant", content: full, ts: Date.now() });
     persist();
     wrap.remove(); renderMessages();
+    autoMemory();
   } catch (e) {
     wrap.remove();
     c.messages.push({ id: newId(), role: "assistant", content: "⚠ " + e.message, ts: Date.now() });
@@ -346,15 +518,9 @@ async function send() {
 async function regenerate(i) {
   if (busy) return;
   const c = S.chat;
-  // всё с i-го и дальше (обычно только ответ мастера) убираем и шлём заново
   c.messages = c.messages.slice(0, i);
   persist(); renderMessages();
-  if (c.messages.length && c.messages[c.messages.length - 1].role === "user") {
-    const lastUser = c.messages.pop();
-    c.messages.push(lastUser);
-    persist();
-    await send();
-  }
+  if (c.messages.length && c.messages[c.messages.length - 1].role === "user") await send();
 }
 
 /* ---------------- кубы ---------------- */
@@ -364,8 +530,7 @@ function rollDice(formula) {
   const n = parseInt(m[1] || "1"), d = parseInt(m[2]);
   const mod = m[3] ? parseInt(m[3].replace(/\s/g, "")) : 0;
   const rolls = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * d));
-  const total = rolls.reduce((a, b) => a + b, 0) + mod;
-  return { formula: formula.replace(/\s/g, ""), rolls, mod, total };
+  return { formula: formula.replace(/\s/g, ""), rolls, mod, total: rolls.reduce((a, b) => a + b, 0) + mod };
 }
 
 /* ---------------- чаты / drawer ---------------- */
@@ -375,9 +540,10 @@ function renderChats() {
   const chats = Object.values(DATA.chats).sort((a, b) => b.ts - a.ts);
   if (!chats.length) { list.innerHTML = '<p class="muted" style="padding:10px;">Пока нет игр.</p>'; return; }
   for (const c of chats) {
+    const mm = MODES.find((x) => x.id === c.mode);
     const d = document.createElement("div");
     d.className = "chat-item" + (c.id === S.id ? " active" : "");
-    d.innerHTML = `<div class="t">${esc(c.title || "Без названия")}</div><div class="p">${esc(brief(c))}</div>`;
+    d.innerHTML = `<div class="t">${mm && mm.id !== "base" ? mm.icon + " " : ""}${esc(c.title || "Без названия")}</div><div class="p">${esc(brief(c))}</div>`;
     d.onclick = () => openChat(c.id);
     list.appendChild(d);
   }
@@ -389,9 +555,16 @@ function openDrawer(open) {
 function openChat(id) {
   S.id = id; S.chat = DATA.chats[id];
   $("#chat-title").value = S.chat.title || "";
+  applyMode(); renderModeBtn();
   renderMessages(); renderWorld(); renderPersona();
   $("#mem-text").value = S.chat.memory || "";
   renderChats(); openDrawer(false);
+}
+function applyMode() { document.body.dataset.mode = (mode() ? mode().id : "base"); }
+function renderModeBtn() {
+  const md = mode();
+  const b = $("#btn-mode");
+  if (b) b.textContent = "🎭 " + (md && md.id !== "base" ? md.name : "режим");
 }
 
 /* ---------------- мир ---------------- */
@@ -430,6 +603,41 @@ function savePersona() {
   persist();
 }
 
+/* ---------------- режимы (UI) ---------------- */
+let modesForNew = false;
+function openModes(forNew) {
+  modesForNew = forNew;
+  renderModes();
+  $("#modes").classList.add("open");
+  $("#modes-bg").classList.add("open");
+}
+function closeModes() {
+  $("#modes").classList.remove("open");
+  $("#modes-bg").classList.remove("open");
+}
+function renderModes() {
+  const list = $("#modes-list");
+  list.innerHTML = "";
+  const cur = S.chat ? S.chat.mode : null;
+  for (const m of MODES) {
+    const active = modesForNew ? m.id === "base" : cur === m.id;
+    const d = document.createElement("div");
+    d.className = "mode-card" + (active ? " active" : "");
+    d.innerHTML = `<div class="mi">${m.icon}</div><div><div class="mn">${m.name}</div><div class="mb">${m.blurb}</div></div>`;
+    d.onclick = () => chooseMode(m.id);
+    list.appendChild(d);
+  }
+}
+function chooseMode(id) {
+  closeModes();
+  if (modesForNew) {
+    const c = newChat(); c.mode = id; persist(); openChat(c.id); openDrawer(true);
+  } else if (S.chat) {
+    S.chat.mode = id; persist(); applyMode(); renderModeBtn(); renderChats();
+    toast("Режим: " + (MODES.find((x) => x.id === id) || {}).name);
+  }
+}
+
 /* ---------------- промпты / настройки ---------------- */
 function renderPrompts() {
   $("#pr-gm").value = SET.prompts.gm || "";
@@ -440,11 +648,12 @@ function renderSettings() {
   $("#s-key").placeholder = SET.key ? "ключ задан (оставь пустым, чтобы не менять)" : "ключ из AI Studio";
   $("#s-key").value = "";
   $("#s-model").value = SET.model || "";
-  $("#s-temp").value = SET.temperature ?? 1.0;
+  $("#s-temp").value = SET.temperature ?? 1.05;
   $("#s-topp").value = SET.top_p ?? "";
   $("#s-topk").value = SET.top_k ?? "";
   $("#s-think").value = SET.thinking ?? 0;
   $("#s-keep").value = SET.keep_recent ?? 24;
+  $("#s-memevery").value = SET.mem_every ?? 6;
 }
 
 /* ---------------- вкладки ---------------- */
@@ -453,6 +662,7 @@ function switchTab(name) {
   $$(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
   if (name === "prompts") renderPrompts();
   if (name === "settings") renderSettings();
+  if (name === "memory" && S.chat) $("#mem-text").value = S.chat.memory || "";
 }
 
 /* ---------------- экспорт / импорт ---------------- */
@@ -469,11 +679,10 @@ function importAll(file) {
     try {
       const o = JSON.parse(r.result);
       if (o.data) { DATA = o.data; if (!DATA.chats) DATA.chats = {}; persist(); }
-      if (o.settings) { SET = Object.assign({}, DEFAULT_SETTINGS, o.settings); SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts, SET.prompts || {}); persistSet(); }
-      const ids = Object.keys(DATA.chats);
-      S.id = null; S.chat = null;
-      renderChats();
-      if (ids.length) openChat(Object.values(DATA.chats).sort((a, b) => b.ts - a.ts)[0].id);
+      if (o.settings) { SET = Object.assign({}, DEFAULT_SETTINGS, o.settings); migratePrompts(o.settings); persistSet(); }
+      S.id = null; S.chat = null; renderChats();
+      const ids = Object.keys(DATA.chats).sort((a, b) => DATA.chats[b].ts - DATA.chats[a].ts);
+      if (ids.length) openChat(ids[0]); else renderMessages();
       toast("Импортировано");
     } catch (e) { toast("Плохой файл: " + e.message, true); }
   };
@@ -482,22 +691,20 @@ function importAll(file) {
 
 /* ---------------- init ---------------- */
 function init() {
-  // вкладки
   $$("#tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 
-  // меню/чат
   $("#btn-menu").onclick = () => openDrawer(true);
   $("#btn-drawer-close").onclick = () => openDrawer(false);
   $("#drawer-bg").onclick = () => openDrawer(false);
-  $("#btn-new").onclick = () => { const c = newChat(); openChat(c.id); openDrawer(true); };
+  $("#btn-new").onclick = () => openModes(true);
   $("#chat-title").oninput = () => { if (S.chat) { S.chat.title = $("#chat-title").value; persist(); renderChats(); } };
 
-  // чат
   $("#btn-send").onclick = send;
   $("#input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
   });
-  $("#btn-dice").onclick = async () => {
+  $("#btn-mode").onclick = () => openModes(false);
+  $("#btn-dice").onclick = () => {
     const f = prompt("Формула кубов, напр. 2d6+1", "2d6");
     if (!f) return;
     const r = rollDice(f);
@@ -506,7 +713,6 @@ function init() {
     $("#input").focus();
   };
 
-  // мир
   $("#btn-world-save").onclick = () => {
     if (!S.chat) return;
     const name = $("#world-name").value.trim();
@@ -521,13 +727,10 @@ function init() {
     if (S.chat) { saveWorldCur(); S.chat.world[n] = S.chat.world[n] || ""; S.worldCur = n; persist(); renderWorld(); }
   };
 
-  // персона
   $("#btn-persona-save").onclick = () => { savePersona(); toast("Персона сохранена"); };
-
-  // хроника
   $("#btn-memory-save").onclick = () => { if (S.chat) { S.chat.memory = $("#mem-text").value; persist(); toast("Хроника сохранена"); } };
+  $("#btn-memory-clear").onclick = () => { if (S.chat && confirm("Очистить хронику?")) { S.chat.memory = ""; S.chat.memTick = 0; $("#mem-text").value = ""; persist(); toast("Хроника очищена"); } };
 
-  // промпты
   $("#btn-prompts-save").onclick = () => {
     SET.prompts.gm = $("#pr-gm").value;
     SET.prompts.style = $("#pr-style").value;
@@ -535,7 +738,6 @@ function init() {
     persistSet(); toast("Промпты сохранены");
   };
 
-  // настройки
   $("#btn-save-settings").onclick = () => {
     const k = $("#s-key").value.trim();
     if (k) SET.key = k;
@@ -545,6 +747,8 @@ function init() {
     SET.top_k = $("#s-topk").value.trim() === "" ? null : parseInt($("#s-topk").value);
     SET.thinking = $("#s-think").value.trim() === "" ? 0 : parseInt($("#s-think").value);
     SET.keep_recent = parseInt($("#s-keep").value) || 24;
+    SET.mem_every = parseInt($("#s-memevery").value);
+    if (isNaN(SET.mem_every)) SET.mem_every = 6;
     persistSet(); renderSettings(); toast("Настройки сохранены");
   };
   $("#btn-export").onclick = exportAll;
@@ -556,13 +760,14 @@ function init() {
     location.reload();
   };
 
-  // старт
-  renderChats();
-  const ids = Object.keys(DATA.chats);
-  if (ids.length) openChat(Object.values(DATA.chats).sort((a, b) => b.ts - a.ts)[0].id);
-  else renderMessages();
+  $("#modes-close").onclick = closeModes;
+  $("#modes-bg").onclick = closeModes;
 
-  // service worker (для установки на телефон)
+  document.body.dataset.mode = "base";
+  renderChats();
+  const ids = Object.keys(DATA.chats).sort((a, b) => DATA.chats[b].ts - DATA.chats[a].ts);
+  if (ids.length) openChat(ids[0]); else { renderModeBtn(); renderMessages(); }
+
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 

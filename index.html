@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-mode="base">
 <div id="app">
   <div id="topbar">
     <button id="btn-menu" title="Чаты">☰</button>
@@ -34,9 +34,10 @@
   <section id="tab-chat" class="tab active">
     <div id="messages"></div>
     <div id="composer">
-      <textarea id="input" placeholder="Твой ход…  («действие» в кавычках, (скобки) — мастеру)"></textarea>
+      <textarea id="input" placeholder="Твой ход…  («действие» в кавычках, (скобки) — мастеру, // команда терминала)"></textarea>
       <div class="composer-row">
-        <button id="btn-dice" class="ghost" title="Кубы, напр. 2d6+1">▚ кубы</button>
+        <button id="btn-mode" class="ghost" title="Режим/атмосфера">🎭 режим</button>
+        <button id="btn-dice" class="ghost" title="Кубы, напр. 2d6+1">▚</button>
         <button id="btn-send">Отправить</button>
       </div>
     </div>
@@ -51,7 +52,7 @@
         <button id="btn-world-save">Сохранить раздел</button>
       </div>
       <input id="world-name" placeholder="Название раздела (canon.md, фракции, магия…)" style="margin-bottom:8px;">
-      <textarea id="world-text" class="tall" style="flex:1;" placeholder="Канон мира. Факты тезисно."></textarea>
+      <textarea id="world-text" class="tall" style="flex:1;" placeholder="Канон мира. Факты тезисно. Мастер считает это законом."></textarea>
     </div>
   </section>
 
@@ -71,20 +72,39 @@
   <!-- ХРОНИКА -->
   <section id="tab-memory" class="tab">
     <div class="form scroll" style="display:flex; flex-direction:column;">
-      <p class="muted">Долгая память игры: важное, что случилось. Мастер учитывает это всегда.</p>
-      <textarea id="mem-text" class="tall" style="min-height:320px;"></textarea>
-      <div class="row"><button id="btn-memory-save">Сохранить хронику</button></div>
+      <p class="muted">Долгая память игры. Мастер ведёт её <b>сам</b> (авто, по ходу игры). Здесь можно поправить руками.</p>
+      <textarea id="mem-text" class="tall" style="min-height:300px;"></textarea>
+      <div class="row">
+        <button id="btn-memory-save">Сохранить</button>
+        <button id="btn-memory-clear" class="danger">Очистить</button>
+      </div>
     </div>
   </section>
 
   <!-- ПРОМПТЫ -->
   <section id="tab-prompts" class="tab">
     <div class="form scroll">
-      <p class="muted">Правится здесь. Действует сразу.</p>
-      <label>Системный промпт (роль и правила мастера)<textarea id="pr-gm" class="tall"></textarea></label>
+      <p class="muted">Базовые правила мастера. Действует сразу. Режим добавляет к этому свою атмосферу.</p>
+      <label>Системный промпт (роль и правила)<textarea id="pr-gm" class="tall"></textarea></label>
       <label>Стиль и примеры постов<textarea id="pr-style" class="tall"></textarea></label>
       <label>Памятка (приклеивается в конец каждого запроса)<textarea id="pr-phi"></textarea></label>
       <button id="btn-prompts-save">Сохранить промпты</button>
+      <details class="legend">
+        <summary>Разметка для атмосферы (шпаргалка мастера)</summary>
+        <p class="muted">
+          Запись: <code>[[ключ: текст]]</code>. Всё необязательно — мастер волен украшать по вкусу.<br>
+          Цвет: <code>[[r: …]]</code> <code>[[g: …]]</code> <code>[[bl: …]]</code> <code>[[a: …]]</code>
+          <code>[[cy: …]]</code> <code>[[pu: …]]</code> <code>[[gy: …]]</code> <code>[[wh: …]]</code> <code>[[pk: …]]</code><br>
+          Размер: <code>[[bg: …]]</code> <code>[[hg: …]]</code> <code>[[sl: …]]</code><br>
+          Эффекты: <code>[[bo: …]]</code> <code>[[di: …]]</code> <code>[[mo: …]]</code>
+          <code>[[gl: …]]</code> <code>[[sg: …]]</code> <code>[[rd: …]]</code><br>
+          Блоки (своей строкой): <code>[[T: заголовок]]</code> <code>[[S: терминал]]</code> <code>[[L: лог]]</code>
+          <code>[[W: тревога]]</code> <code>[[CE: врезка]]</code> <code>[[Q: письмо]]</code>
+          <code>[[M: имя|сообщение]]</code> <code>[[I: пункт]]</code> <code>[[TM: 03:14]]</code> <code>[[HR]]</code><br>
+          Шкалы: <code>[[BAR: Энергия 62/100]]</code>, можно с цветом <code>[[BAR: Тепло 88/100|red]]</code><br>
+          Полные имена тоже работают: <code>[[red: …]]</code>, <code>[[SYS: …]]</code>, <code>[[TITLE: …]]</code> и т.д.
+        </p>
+      </details>
     </div>
   </section>
 
@@ -98,6 +118,7 @@
       <label>top_k (пусто = по умолчанию)<input id="s-topk" placeholder="напр. 40"></label>
       <label>Размышления модели (0 = выкл)<input id="s-think" type="number" min="0" step="1"></label>
       <label>Сколько последних сообщений помнить дословно<input id="s-keep" type="number" min="4" max="60"></label>
+      <label>Авто-хроника: каждые N ходов (0 = выкл)<input id="s-memevery" type="number" min="0" step="1"></label>
       <button id="btn-save-settings">Сохранить настройки</button>
       <h3>Данные</h3>
       <p class="muted">Всё хранится в памяти этого браузера. Экспорт — на всякий случай.</p>
@@ -119,6 +140,15 @@
     <button id="btn-drawer-close" class="ghost">✕</button>
   </div>
   <div id="chat-list"></div>
+</aside>
+
+<div id="modes-bg" class="overlay"></div>
+<aside id="modes" class="sheet">
+  <div class="sheet-head">
+    <b>Режим / атмосфера</b>
+    <button id="modes-close" class="ghost">✕</button>
+  </div>
+  <div id="modes-list" class="scroll"></div>
 </aside>
 
 <div id="toast"></div>
