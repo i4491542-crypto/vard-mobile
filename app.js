@@ -1071,7 +1071,6 @@ function buildSystem() {
     }
   }
   if (c.memory && c.memory.trim()) parts.push("# Хроника (что уже было)\n" + c.memory.trim());
-  if (p.mywishes && p.mywishes.trim()) parts.push("# Мои пожелания (от игрока — обязательно)\n" + p.mywishes.trim());
   const caps = [
     "# Украшения чата (по желанию, не в каждом посте, 1–2 к месту)",
     "- Живая анимация в конце поста: [[FX: пресет | c=#цвет; c2=#цвет2; n=12; speed=1; text=надпись; bg=#фон]]. Пресеты: огонь, искры, дождь, снег, звёзды, неон, скан, радар, портал, пульс, орбита, волна, глитч, дым, свеча, молния, эквалайзер, туман (по-английски: fire, embers, rain, snow, stars, neon, scan, radar, portal, pulse, orbit, wave, glitch, smoke, candle, lightning, equalizer, fog).",
@@ -1079,12 +1078,19 @@ function buildSystem() {
   ];
   if (S.pc) caps.push("- Картинка сцены (на ПК): [[ART: краткое описание]] — не чаще одной на пост.");
   parts.push(caps.join("\n"));
+  if (p.mywishes && p.mywishes.trim())
+    parts.push("# Мои пожелания игрока (стиль, тон и содержание — ОБЯЗАТЕЛЬНЫ к исполнению в каждом посте, важнее общих правил выше)\n" + p.mywishes.trim());
   return parts.join("\n\n");
 }
 function postHistory() {
   if (S.chat && S.chat.kind === "chat") return "";
   const md = mode();
-  return [SET.prompts.phi && SET.prompts.phi.trim(), md && md.phi].filter(Boolean).join(" ");
+  const w = SET.prompts.mywishes && SET.prompts.mywishes.trim();
+  return [
+    SET.prompts.phi && SET.prompts.phi.trim(),
+    md && md.phi,
+    w ? "Пожелания игрока на этот пост (обязательны к исполнению):\n" + w : "",
+  ].filter(Boolean).join("\n\n");
 }
 function buildBody() {
   const contents = geminiContents(S.chat);
