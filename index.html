@@ -11,13 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body data-mode="base">
 <div id="app">
   <div id="topbar">
     <button id="btn-menu" title="Чаты">☰</button>
     <input id="chat-title" placeholder="Название игры">
+    <button id="skin-chip" title="Стиль чата (нажми, чтобы сбросить)" style="display:none"></button>
     <button id="btn-zen" title="Показать / скрыть панели">▤</button>
     <button id="btn-new" title="Новая игра">＋</button>
   </div>
@@ -131,6 +132,8 @@
           <code>[[M: имя|сообщение]]</code> <code>[[I: пункт]]</code> <code>[[TM: 03:14]]</code> <code>[[HR]]</code><br>
           Шкалы: <code>[[BAR: Энергия 62/100]]</code>, можно с цветом <code>[[BAR: Тепло 88/100|red]]</code><br>
           Служебные (мастер → приложению, игрок их не видит): <code>[[СТАТ: Локация=Порт; Дата=4-й день осени]]</code> обновляет лист персонажа, <code>[[ЖУРНАЛ: что случилось]]</code> пишет в журнал.<br>
+          Живые анимации: <code>[[FX: огонь | c=#ff7a1a]]</code> — пресеты fire, embers, rain, snow, stars, neon, scan, radar, portal, pulse, orbit, wave, glitch, smoke, candle, lightning, equalizer, fog.<br>
+          Стиль всего чата: <code>[[СКИН: accent=#29e6ff; bg=#04060c; txt=#8ff0ff; name=Неон]]</code>, сброс: <code>[[СКИН: сброс]]</code>.<br>
           Полные имена тоже работают: <code>[[red: …]]</code>, <code>[[SYS: …]]</code>, <code>[[TITLE: …]]</code> и т.д.
         </p>
       </details>
@@ -208,6 +211,10 @@
         <p>Note: «vard sync». Expiration: <b>No expiration</b>. Галочка <b>repo</b> (полный доступ к приватным репозиториям). Generate → скопируй <b>ghp_…</b> → вставь сюда. Файл создастся сам.</p>
       </details>
 
+      <h3>Мои анимации</h3>
+      <p class="muted">Сохранённые эффекты мастера (★ на анимации в чате). Жми ↪ — тег эффекта вставится в поле ввода, чтобы применить снова.</p>
+      <div id="fx-saved-list" class="fx-gallery"></div>
+
       <h3>Данные</h3>
       <p class="muted">Всё хранится в памяти этого браузера. Экспорт — на всякий случай.</p>
       <div class="row">
@@ -252,6 +259,6 @@
 
 <div id="toast"></div>
 
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

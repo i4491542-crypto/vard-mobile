@@ -297,6 +297,7 @@ const DEFAULT_SETTINGS = {
   sync_auto: true,             // авто-синк после каждого хода и при открытии
   sync_at: 0,                  // время последней синхронизации настроек (мс)
   sync_path: "vard-sync.json", // путь к файлу внутри репозитория
+  fx_saved: [],                // коллекция сохранённых анимаций мастера (★ в чате)
   prompts_v: PROMPTS_V,
   prompts: { core: DEFAULT_CORE, gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI, limits: DEFAULT_LIMITS, mywishes: "" },
 };
@@ -481,6 +482,374 @@ function renderBar(spec) {
     `<span class="bar-val">${v} / ${max}</span></div>` +
     `<div class="bar-track"><div class="${fillCls}" style="width:${pct}%;${style}"></div></div></div>`;
 }
+/* ================= векторные анимации мастера ([[FX: пресет | c=#цвет; ...]]) =================
+   Быстрые, без модели: чистый SVG + SMIL. Пресеты можно звать по-русски или по-английски.
+   Сохраняются в сообщении (m.fx) и в коллекции (SET.fx_saved). Убираются крестиком. */
+const FX_ALIASES = {
+  "огонь": "fire", "пламя": "fire", "искры": "embers", "угольки": "embers",
+  "дождь": "rain", "снег": "snow", "звёзды": "stars", "звезды": "stars",
+  "неон": "neon", "скан": "scan", "сканирование": "scan", "радар": "radar",
+  "портал": "portal", "пульс": "pulse", "сердце": "pulse", "орбита": "orbit",
+  "волна": "wave", "волны": "wave", "глитч": "glitch", "дым": "smoke",
+  "свеча": "candle", "молния": "lightning", "эквалайзер": "equalizer",
+  "музыка": "equalizer", "туман": "fog", "мгла": "fog",
+};
+let _fxSeq = 0;
+function fxId() { return "fx" + (++_fxSeq); }
+function fxColor(v, def) {
+  if (!v) return def;
+  v = String(v).trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(v)) return v;
+  if (/^[a-zA-Z]{3,20}$/.test(v)) return v;
+  return def;
+}
+function fxHash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+function fxRng(seed) { let s = (seed % 2147483647) || 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function fxParse(spec) {
+  const parts = String(spec || "").split("|");
+  let name = (parts.shift() || "").trim().toLowerCase();
+  name = FX_ALIASES[name] || name;
+  const params = {};
+  parts.join("|").slice(0, 600).split(/[;,]/).forEach((kv) => {
+    const i = kv.indexOf("=");
+    if (i > 0) params[kv.slice(0, i).trim().toLowerCase()] = kv.slice(i + 1).trim().replace(/^["']|["']$/g, "");
+  });
+  return { name, params };
+}
+function fxSvg(spec) {
+  const { name, params: p } = fxParse(spec);
+  const rnd = fxRng(fxHash(String(spec)) + 7);
+  const speed = Math.max(0.25, Math.min(4, parseFloat(p.speed) || 1));
+  const T = (v) => (v / speed).toFixed(2) + "s";
+  const W = 300, H = 150;
+  const bg = fxColor(p.bg, "transparent");
+  const c = fxColor(p.c || p.color, null);
+  const c2 = fxColor(p.c2 || p.color2, null);
+  const txt = String(p.text || p.t || "").slice(0, 40);
+  const N = Math.max(4, Math.min(36, parseInt(p.n || p.density) || 0));
+  let inner = "";
+  switch (name) {
+    case "fire": {
+      const a = c || "#ff7a1a", b = c2 || "#ffd166";
+      const n = N || 14;
+      let emb = "";
+      for (let i = 0; i < n; i++) {
+        const x = 110 + rnd() * 80, r = 1.2 + rnd() * 2, d = 1.4 + rnd() * 1.8, bx = (rnd() * 2).toFixed(2);
+        emb += `<circle cx="${x.toFixed(0)}" cy="120" r="${r.toFixed(1)}" fill="${b}">` +
+          `<animate attributeName="cy" values="120;${(20 + rnd() * 30).toFixed(0)}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="cx" values="${x.toFixed(0)};${(x + rnd() * 30 - 15).toFixed(0)}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values="0;1;.7;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></circle>`;
+      }
+      inner = emb +
+        `<g transform="translate(150 132)"><g>` +
+        `<animateTransform attributeName="transform" type="scale" values="1 1;1.08 1.14;.95 1.05;1.03 .97;1 1" dur="${T(1.1)}" repeatCount="indefinite"/>` +
+        `<path d="M0 0 C -48 0 -54 -34 -20 -66 C -16 -46 -7 -54 0 -104 C 13 -64 42 -50 34 -66 C 55 -32 46 0 0 0Z" fill="${a}" opacity=".55"/>` +
+        `<path d="M0 0 C -32 0 -36 -26 -12 -48 C -9 -34 -3 -38 0 -72 C 9 -44 27 -34 21 -44 C 37 -20 30 0 0 0Z" fill="${b}" opacity=".9"/>` +
+        `<path d="M0 0 C -16 0 -18 -14 -6 -26 C -4 -18 -1 -20 0 -38 C 5 -22 14 -18 11 -24 C 19 -10 15 0 0 0Z" fill="#fff0b0" opacity=".85"/>` +
+        `<animate attributeName="opacity" values=".95;1;.9;1;.95" dur="${T(.7)}" repeatCount="indefinite"/>` +
+        `</g></g>`;
+      break;
+    }
+    case "embers": {
+      const a = c || "#ffb347";
+      const n = N || 18;
+      for (let i = 0; i < n; i++) {
+        const x = 10 + rnd() * 280, r = 1 + rnd() * 2.4, d = 1.6 + rnd() * 2.4, y0 = 130 + rnd() * 20, bx = (rnd() * 3).toFixed(2);
+        inner += `<circle cx="${x.toFixed(0)}" cy="${y0.toFixed(0)}" r="${r.toFixed(1)}" fill="${a}">` +
+          `<animate attributeName="cy" values="${y0.toFixed(0)};-10" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="cx" values="${x.toFixed(0)};${(x + 12 + rnd() * 18).toFixed(0)};${(x - 8 + rnd() * 16).toFixed(0)}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values="0;1;.8;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></circle>`;
+      }
+      break;
+    }
+    case "rain": {
+      const a = c || "#8ecbff";
+      const n = N || 32;
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * 380, len = 10 + rnd() * 14, d = 0.6 + rnd() * 0.5, bx = (rnd() * d).toFixed(2);
+        inner += `<line x1="${x.toFixed(0)}" y1="0" x2="${(x - len * .45).toFixed(0)}" y2="${len.toFixed(0)}" stroke="${a}" stroke-width="1.4" stroke-linecap="round" opacity=".65">` +
+          `<animateTransform attributeName="transform" type="translate" from="0 -20" to="-70 190" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></line>`;
+      }
+      break;
+    }
+    case "snow": {
+      const a = c || "#eaf4ff";
+      const n = N || 24;
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * 300, r = 1.2 + rnd() * 2.6, d = 4 + rnd() * 4, sw = 10 + rnd() * 18, bx = (rnd() * d).toFixed(2);
+        inner += `<circle cx="${x.toFixed(0)}" cy="-8" r="${r.toFixed(1)}" fill="${a}">` +
+          `<animate attributeName="cy" values="-8;160" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="cx" values="${x.toFixed(0)};${(x + sw).toFixed(0)};${(x - sw).toFixed(0)};${x.toFixed(0)}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values="0;.9;.9;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></circle>`;
+      }
+      break;
+    }
+    case "stars": {
+      const a = c || "#fff2b0", b = c2 || "#9ad0ff";
+      const n = N || 28;
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * 300, y = rnd() * 150, r = 0.8 + rnd() * 1.8, d = 1.6 + rnd() * 2.4, bx = (rnd() * d).toFixed(2);
+        inner += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="${rnd() > .5 ? a : b}">` +
+          `<animate attributeName="opacity" values=".15;1;.35;.9;.15" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></circle>`;
+      }
+      break;
+    }
+    case "neon": {
+      const a = c || "#ff3b7f", b = c2 || "#4de6ff", t = txt || "VARD", id = fxId();
+      inner = `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%">` +
+        `<feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+        `<linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>` +
+        `<rect x="14" y="20" width="272" height="110" rx="16" fill="none" stroke="url(#${id}g)" stroke-width="2.5" filter="url(#${id})">` +
+        `<animate attributeName="opacity" values="1;1;.35;1;1;.15;1;1" keyTimes="0;.2;.22;.28;.55;.57;.63;1" dur="${T(2.6)}" repeatCount="indefinite"/></rect>` +
+        `<text x="150" y="88" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="${t.length > 8 ? 24 : 34}" fill="url(#${id}g)" filter="url(#${id})">${esc(t)}` +
+        `<animate attributeName="opacity" values="1;1;.4;1;1;.2;1;1" keyTimes="0;.2;.22;.28;.55;.57;.63;1" dur="${T(2.6)}" repeatCount="indefinite"/></text>`;
+      break;
+    }
+    case "scan": {
+      const a = c || "#22d3ee";
+      let grid = "";
+      for (let y = 0; y <= 150; y += 15) grid += `<line x1="0" y1="${y}" x2="300" y2="${y}" stroke="${a}" stroke-width=".6" opacity=".18"/>`;
+      for (let x = 0; x <= 300; x += 30) grid += `<line x1="${x}" y1="0" x2="${x}" y2="150" stroke="${a}" stroke-width=".6" opacity=".12"/>`;
+      inner = grid +
+        `<rect x="0" y="0" width="300" height="4" fill="${a}" opacity=".9">` +
+        `<animate attributeName="y" values="0;146;0" dur="${T(2.4)}" repeatCount="indefinite"/></rect>` +
+        `<rect x="0" y="-26" width="300" height="26" fill="${a}" opacity=".12">` +
+        `<animate attributeName="y" values="-26;124;-26" dur="${T(2.4)}" repeatCount="indefinite"/></rect>` +
+        `<text x="12" y="20" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="${a}" opacity=".85">${esc(txt || "SCAN")}` +
+        `<animate attributeName="opacity" values=".9;.35;.9" dur="${T(1.2)}" repeatCount="indefinite"/></text>` +
+        `<path d="M8 28 V8 H28 M272 8 H292 V28 M292 122 V142 H272 M28 142 H8 V122" stroke="${a}" stroke-width="2" fill="none" opacity=".8"/>`;
+      break;
+    }
+    case "radar": {
+      const a = c || "#5cff9a";
+      inner = `<g transform="translate(150 75)">` +
+        `<circle r="64" fill="none" stroke="${a}" stroke-width="1.4" opacity=".4"/>` +
+        `<circle r="42" fill="none" stroke="${a}" stroke-width="1.2" opacity=".35"/>` +
+        `<circle r="20" fill="none" stroke="${a}" stroke-width="1" opacity=".3"/>` +
+        `<line x1="-64" y1="0" x2="64" y2="0" stroke="${a}" opacity=".25"/><line x1="0" y1="-64" x2="0" y2="64" stroke="${a}" opacity=".25"/>` +
+        `<g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${T(3)}" repeatCount="indefinite"/>` +
+        `<path d="M0 0 L64 0 A64 64 0 0 0 45.3 -45.3 Z" fill="${a}" opacity=".3"/>` +
+        `<line x1="0" y1="0" x2="64" y2="0" stroke="${a}" stroke-width="2"/></g>` +
+        `<circle cx="40" cy="-22" r="3" fill="${a}"><animate attributeName="opacity" values="0;0;1;0" keyTimes="0;.85;.9;1" dur="${T(3)}" repeatCount="indefinite"/></circle>` +
+        `</g>`;
+      break;
+    }
+    case "portal": {
+      const a = c || "#8b5cf6", b = c2 || "#22d3ee";
+      inner = `<g transform="translate(150 75)">` +
+        `<g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${T(5)}" repeatCount="indefinite"/>` +
+        `<ellipse rx="78" ry="28" fill="none" stroke="${a}" stroke-width="2.5" stroke-dasharray="16 10" opacity=".85"/>` +
+        `<ellipse rx="78" ry="28" fill="none" stroke="${b}" stroke-width="1.5" stroke-dasharray="4 44" opacity=".9"/></g>` +
+        `<g><animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="${T(3.4)}" repeatCount="indefinite"/>` +
+        `<ellipse rx="56" ry="20" fill="none" stroke="${b}" stroke-width="2" stroke-dasharray="10 8" opacity=".8"/>` +
+        `<ellipse rx="56" ry="20" fill="none" stroke="${a}" stroke-width="1.2" stroke-dasharray="2 28" opacity=".9"/></g>` +
+        `<g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${T(2.2)}" repeatCount="indefinite"/>` +
+        `<ellipse rx="34" ry="12" fill="none" stroke="${a}" stroke-width="2" stroke-dasharray="7 6" opacity=".85"/></g>` +
+        `<circle cx="0" cy="0" r="9" fill="${b}" opacity=".35"><animate attributeName="r" values="6;12;6" dur="${T(1.8)}" repeatCount="indefinite"/></circle>` +
+        `<circle cx="0" cy="0" r="5" fill="${b}"/></g>`;
+      break;
+    }
+    case "pulse": {
+      const a = c || "#ff4d6d";
+      let rings = "";
+      for (let i = 0; i < 3; i++) {
+        const beg = (i * 0.7).toFixed(2);
+        rings += `<circle cx="0" cy="0" r="8" fill="none" stroke="${a}" stroke-width="2.2">` +
+          `<animate attributeName="r" values="8;72" dur="${T(2.1)}" begin="-${beg}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values=".9;0" dur="${T(2.1)}" begin="-${beg}s" repeatCount="indefinite"/></circle>`;
+      }
+      inner = `<g transform="translate(150 75)">${rings}<circle r="7" fill="${a}"><animate attributeName="r" values="6;9;6" dur="${T(.7)}" repeatCount="indefinite"/></circle></g>`;
+      break;
+    }
+    case "orbit": {
+      const a = c || "#54c8ff", b = c2 || "#ff9ad4";
+      inner = `<g transform="translate(150 75)">` +
+        `<circle r="14" fill="${a}" opacity=".3"><animate attributeName="r" values="12;18;12" dur="${T(2.4)}" repeatCount="indefinite"/></circle>` +
+        `<circle r="8" fill="${a}"/>` +
+        `<g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${T(3.2)}" repeatCount="indefinite"/>` +
+        `<ellipse rx="82" ry="30" fill="none" stroke="${a}" stroke-opacity=".35" stroke-width="1.4"/>` +
+        `<circle cx="82" cy="0" r="5.5" fill="${b}"/><circle cx="0" cy="-30" r="3" fill="${a}" opacity=".8"/></g>` +
+        `<g><animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="${T(5.4)}" repeatCount="indefinite"/>` +
+        `<ellipse rx="62" ry="22" fill="none" stroke="${b}" stroke-opacity=".3" stroke-width="1.2"/>` +
+        `<circle cx="-62" cy="0" r="4" fill="${a}"/></g></g>`;
+      break;
+    }
+    case "wave": {
+      const a = c || "#38bdf8", b = c2 || "#22d3ee";
+      const layers = [[70, ".6", a, 1.6], [86, ".7", b, 2.4], [104, ".8", a, 3.2]];
+      let g = "";
+      for (const [y, op, col, d] of layers) {
+        const path = `M0 ${y} Q 37 ${y - 14} 75 ${y} T 150 ${y} T 225 ${y} T 300 ${y} T 375 ${y} T 450 ${y} T 525 ${y} T 600 ${y} V150 H0 Z`;
+        g += `<g><animateTransform attributeName="transform" type="translate" from="0 0" to="-300 0" dur="${T(d)}" repeatCount="indefinite"/>` +
+          `<path d="${path}" fill="${col}" opacity="${op}"/></g>`;
+      }
+      inner = g;
+      break;
+    }
+    case "glitch": {
+      const a = c || "#ff3b7f", b = c2 || "#4de6ff";
+      const n = N || 14;
+      for (let i = 0; i < n; i++) {
+        const y = rnd() * 150, w = 40 + rnd() * 160, x = rnd() * (300 - w), h = 1 + rnd() * 3, dx = (rnd() * 40 - 20).toFixed(0), d = 0.9 + rnd() * 1.4, bx = (rnd() * 2).toFixed(2);
+        inner += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(1)}" fill="${rnd() > .5 ? a : b}" opacity=".55">` +
+          `<animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0;0 0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values="0;.7;.2;.6;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></rect>`;
+      }
+      if (txt) inner += `<text x="150" y="88" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="30" fill="#fff" opacity=".9">${esc(txt)}` +
+        `<animateTransform attributeName="transform" type="translate" values="0 0;2 0;-2 0;1 0;0 0" dur="${T(.5)}" repeatCount="indefinite"/></text>`;
+      break;
+    }
+    case "smoke": {
+      const a = c || "#c8ccd8", id = fxId();
+      const n = N || 9;
+      let g = "";
+      for (let i = 0; i < n; i++) {
+        const x = 120 + rnd() * 60, r = 14 + rnd() * 22, d = 3.2 + rnd() * 2.6, bx = (rnd() * d).toFixed(2);
+        g += `<circle cx="${x.toFixed(0)}" cy="150" r="${r.toFixed(0)}" fill="${a}" opacity="0">` +
+          `<animate attributeName="cy" values="150;20" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="cx" values="${x.toFixed(0)};${(x + 20 + rnd() * 24).toFixed(0)}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values="0;.32;.18;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></circle>`;
+      }
+      inner = `<defs><filter id="${id}"><feGaussianBlur stdDeviation="7"/></filter></defs><g filter="url(#${id})">${g}</g>`;
+      break;
+    }
+    case "candle": {
+      const a = c || "#ffb347", b = c2 || "#e8d9b8";
+      inner = `<g transform="translate(150 0)">` +
+        `<circle cx="0" cy="64" r="34" fill="${a}" opacity=".14"><animate attributeName="r" values="30;38;32;36;30" dur="${T(1.3)}" repeatCount="indefinite"/><animate attributeName="opacity" values=".12;.18;.13;.17;.12" dur="${T(1.3)}" repeatCount="indefinite"/></circle>` +
+        `<rect x="-13" y="80" width="26" height="56" rx="4" fill="${b}" opacity=".85"/>` +
+        `<rect x="-13" y="80" width="6" height="56" rx="3" fill="#000" opacity=".18"/>` +
+        `<line x1="0" y1="80" x2="0" y2="72" stroke="#2a1f10" stroke-width="2"/>` +
+        `<g transform="translate(0 74)"><g>` +
+        `<animateTransform attributeName="transform" type="scale" values="1 1;.9 1.12;1.06 .94;1 1" dur="${T(.85)}" repeatCount="indefinite"/>` +
+        `<ellipse cx="0" cy="-11" rx="8" ry="15" fill="${a}"/><ellipse cx="0" cy="-7" rx="4" ry="8" fill="#fff3c0"/></g></g></g>`;
+      break;
+    }
+    case "lightning": {
+      const a = c || "#eaf4ff", b = c2 || "#9ad0ff", id = fxId();
+      inner = `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
+        `<rect x="0" y="0" width="300" height="150" fill="${b}" opacity="0"><animate attributeName="opacity" values="0;0;.55;0;0;0;.32;0;0" keyTimes="0;.32;.34;.37;.5;.62;.64;.67;1" dur="${T(3.6)}" repeatCount="indefinite"/></rect>` +
+        `<path d="M172 0 L146 56 L166 58 L128 110 L148 108 L116 150" fill="none" stroke="${a}" stroke-width="3.5" stroke-linejoin="round" filter="url(#${id})" opacity="0">` +
+        `<animate attributeName="opacity" values="0;0;1;0;0;0;.8;0;0" keyTimes="0;.32;.34;.37;.5;.62;.64;.67;1" dur="${T(3.6)}" repeatCount="indefinite"/></path>`;
+      break;
+    }
+    case "equalizer": {
+      const a = c || "#5cff9a", b = c2 || "#22d3ee", bars = 13, bw = 12, gap = 8, base = 134;
+      for (let i = 0; i < bars; i++) {
+        const x = 25 + i * (bw + gap);
+        const hs = [0, 1, 2, 3, 4].map(() => +(18 + rnd() * 60).toFixed(0));
+        const d = 0.7 + rnd() * 0.7, col = i % 2 ? a : b;
+        inner += `<rect x="${x}" y="${base - hs[0]}" width="${bw}" height="${hs[0]}" rx="3" fill="${col}" opacity=".85">` +
+          `<animate attributeName="height" values="${hs.join(";")};${hs[0]}" dur="${T(d)}" repeatCount="indefinite"/>` +
+          `<animate attributeName="y" values="${hs.map((h) => base - h).join(";")};${base - hs[0]}" dur="${T(d)}" repeatCount="indefinite"/></rect>`;
+      }
+      break;
+    }
+    case "fog": {
+      const a = c || "#c8ccd8", id = fxId();
+      let g = "";
+      for (let i = 0; i < 6; i++) {
+        const y = 40 + rnd() * 80, rx = 60 + rnd() * 70, ry = 16 + rnd() * 16, d = 10 + rnd() * 8, x = rnd() * 300;
+        g += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="${a}" opacity=".12">` +
+          `<animateTransform attributeName="transform" type="translate" values="0 0;60 0;-60 0;0 0" dur="${T(d)}" repeatCount="indefinite"/></ellipse>`;
+      }
+      inner = `<defs><filter id="${id}"><feGaussianBlur stdDeviation="12"/></filter></defs><g filter="url(#${id})">${g}</g>`;
+      break;
+    }
+    default: {
+      const a = c || "#ffc043";
+      inner = `<g transform="translate(150 75)"><circle r="10" fill="${a}" opacity=".9"><animate attributeName="r" values="8;13;8" dur="${T(1.4)}" repeatCount="indefinite"/></circle></g>`;
+    }
+  }
+  return `<svg class="fx-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="background:${bg}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+}
+
+/* стиль чата от мастера ([[СКИН: accent=#...; bg=#...; ...]]) */
+const SKIN_VARS_MAP = { accent: "--accent", accent2: "--accent2", txt: "--txt", muted: "--muted", bg: "--bg", bg2: "--bg2", panel: "--panel", panel2: "--panel2", line: "--line" };
+function skinParse(spec) {
+  const raw = String(spec || "").trim();
+  if (!raw) return null;
+  if (/^(сброс|reset|off|нет|стандарт|default)$/i.test(raw)) return { reset: true };
+  const out = {};
+  raw.slice(0, 500).split(/[;,]/).forEach((kv) => {
+    const i = kv.indexOf("=");
+    if (i <= 0) return;
+    const k = kv.slice(0, i).trim().toLowerCase();
+    const v = kv.slice(i + 1).trim().replace(/^["']|["']$/g, "");
+    if (k === "name") { out.name = v.slice(0, 40); return; }
+    if (k === "font") { out.font = /serif/i.test(v) ? "serif" : /sans|grotesk|без/i.test(v) ? "sans" : "mono"; return; }
+    if (k === "vignette" || k === "scan" || k === "scanlines") { out[k === "scanlines" ? "scan" : k] = /^(1|on|yes|да|вкл|true)$/i.test(v); return; }
+    if (k === "glow") { const n = parseFloat(v); if (isFinite(n)) out.glow = Math.max(0, Math.min(30, n)); return; }
+    if (SKIN_VARS_MAP[k]) { const col = fxColor(v, null); if (col && /^#/.test(col)) out[k] = col; return; }
+  });
+  return Object.keys(out).length ? out : null;
+}
+function applySkin() {
+  const b = document.body;
+  for (const k in SKIN_VARS_MAP) b.style.removeProperty(SKIN_VARS_MAP[k]);
+  b.style.removeProperty("--glow");
+  b.style.fontFamily = "";
+  delete b.dataset.skinVignette; delete b.dataset.skinScan;
+  const chip = $("#skin-chip");
+  const sk = S.chat && S.chat.skin;
+  if (!sk) { if (chip) chip.style.display = "none"; return; }
+  for (const k in SKIN_VARS_MAP) if (sk[k]) b.style.setProperty(SKIN_VARS_MAP[k], sk[k]);
+  if (sk.glow != null) b.style.setProperty("--glow", "0 0 " + sk.glow + "px " + (sk.accent || "currentColor"));
+  if (sk.vignette) b.dataset.skinVignette = "1";
+  if (sk.scan) b.dataset.skinScan = "1";
+  if (sk.font) b.style.fontFamily = sk.font === "serif" ? "Georgia, 'Times New Roman', serif" :
+    sk.font === "sans" ? "system-ui, 'Segoe UI', Arial, sans-serif" : "ui-monospace, Consolas, 'Courier New', monospace";
+  if (chip) { chip.style.display = "inline-block"; chip.textContent = "🎨" + (sk.name ? " " + sk.name.slice(0, 12) : "");
+    chip.title = "Стиль чата" + (sk.name ? ": " + sk.name : "") + " — нажми, чтобы сбросить"; }
+}
+function fxCardEl(spec, onDel) {
+  const card = document.createElement("div");
+  card.className = "fx";
+  card.innerHTML = `<div class="fx-stage">${fxSvg(spec)}</div>
+    <div class="fx-bar">
+      <button class="fx-btn fx-save" title="Сохранить в коллекцию">★</button>
+      <button class="fx-btn fx-del" title="Убрать">✕</button>
+    </div>`;
+  card.querySelector(".fx-save").onclick = () => {
+    SET.fx_saved = SET.fx_saved || [];
+    if (!SET.fx_saved.some((x) => x.spec === spec)) SET.fx_saved.unshift({ spec, at: Date.now() });
+    SET.fx_saved = SET.fx_saved.slice(0, 30);
+    persistSet(); toast("★ Анимация в коллекции");
+  };
+  card.querySelector(".fx-del").onclick = onDel;
+  return card;
+}
+const FX_TAG_RE = /\[\[\s*(?:FX|ЭФФЕКТ|АНИМАЦИЯ|ANIM)\s*:\s*([\s\S]*?)\]\]/gi;
+const SKIN_TAG_RE = /\[\[\s*(?:СКИН|SKIN|СТИЛЬ)\s*:\s*([\s\S]*?)\]\]/gi;
+function extractFx(text) {
+  const out = []; let m;
+  const re = new RegExp(FX_TAG_RE.source, "gi");
+  while ((m = re.exec(String(text || "")))) { const s = String(m[1]).trim(); if (s) out.push(s); }
+  return out;
+}
+function removeFxTag(text, spec) {
+  const re = new RegExp(FX_TAG_RE.source, "gi");
+  return String(text || "").replace(re, (full, inner) => (String(inner).trim() === spec ? "" : full)).replace(/\n{3,}/g, "\n\n").trim();
+}
+function applySkinTags(text) {
+  const c = S.chat; if (!c) return false;
+  let changed = false, m;
+  const re = new RegExp(SKIN_TAG_RE.source, "gi");
+  while ((m = re.exec(String(text || "")))) {
+    const raw = String(m[1] || "").trim();
+    if (!raw) continue;
+    if (/^(сброс|reset|off|нет|стандарт|default)$/i.test(raw)) {
+      if (c.skin) { c.skin = null; changed = true; }
+      continue;
+    }
+    const sk = skinParse(raw);
+    if (sk && sk.reset) { if (c.skin) { c.skin = null; changed = true; } }
+    else if (sk) { c.skin = Object.assign({}, c.skin || {}, sk); changed = true; }
+  }
+  if (changed) applySkin();
+  return changed;
+}
+
 /* строчный разбор: блоки — построчно, остальное — абзацами */
 const BLOCKS = [
   [/(?:T|TITLE)/i, "t-title"],
@@ -496,6 +865,8 @@ function renderRich(s) {
   let h = esc(s);
   h = h.replace(/\[\[\s*(?:СТАТ|STATE|ЖУРНАЛ|JOURNAL|СТАТ-|STATE-)\s*:\s*[\s\S]*?\]\]/gi, "");
   h = h.replace(/\[\[\s*ART\s*:\s*[\s\S]*?\]\]/gi, "");
+  h = h.replace(/\[\[\s*(?:FX|ЭФФЕКТ|АНИМАЦИЯ|ANIM)\s*:\s*[\s\S]*?\]\]/gi, "");
+  h = h.replace(/\[\[\s*(?:СКИН|SKIN|СТИЛЬ)\s*:\s*[\s\S]*?\]\]/gi, "");
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   h = h.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -539,10 +910,11 @@ function renderRich(s) {
         const before = t.slice(last, bm.index).trim();
         if (before) out.push(`<p>${applyInline(before)}</p>`);
         const spec = bm[1];
-        const ix = spec.indexOf(">>");
+        const mm = spec.match(/&gt;&gt;|>>/);
+        const ix = mm ? mm.index : -1;
         const label = (ix >= 0 ? spec.slice(0, ix) : spec).trim();
-        const action = (ix >= 0 ? spec.slice(ix + 2) : spec).trim();
-        out.push(`<button class="act" data-act="${esc(action).replace(/"/g, "&quot;")}">${esc(label)}</button>`);
+        const action = (ix >= 0 ? spec.slice(ix + (mm ? mm[0].length : 0)) : spec).trim();
+        out.push(`<button class="act" data-act="${action.replace(/"/g, "&quot;")}">${label}</button>`);
         last = bm.index + bm[0].length;
       }
       const after = t.slice(last).trim();
@@ -587,6 +959,12 @@ function renderMessages() {
     const tools = wrap.querySelector(".tools");
     if (m.role === "assistant") {
       const body = wrap.querySelector(".body");
+      for (const spec of extractFx(m.content)) {
+        body.insertBefore(fxCardEl(spec, () => {
+          m.content = removeFxTag(m.content, spec);
+          persist(); renderMessages();
+        }), tools);
+      }
       if (m.art && m.art.length) {
         for (const url of m.art) {
           const img = document.createElement("img");
@@ -773,6 +1151,8 @@ function buildSystem() {
     "# Интерактив в интерфейсе (по желанию, умеренно)",
     "- Кнопки выбора: [[BTN: Текст кнопки >> что отправится за игрока]]. Приложение отрисует НАСТОЯЩУЮ кнопку; игрок жмёт — это уходит как его ход. Без >> отправится сам текст кнопки.",
     "- Давай 1–4 кнопки, только когда есть явные варианты действия. Это подсказка, а не принуждение.",
+    "- Живые анимации в сообщении: [[FX: пресет | c=#цвет; c2=#цвет2; n=12; speed=1; text=надпись; bg=#фон]]. Приложение рисует векторную сцену (SVG + SMIL, мгновенно, без модели). Пресеты: fire (огонь), embers (искры), rain (дождь), snow (снег), stars (звёзды), neon (неон с text), scan (сканер), radar (радар), portal (портал), pulse (пульс), orbit (орбита), wave (волны), glitch (глитч с text), smoke (дым), candle (свеча), lightning (молния), equalizer (эквалайзер), fog (туман). Можно писать по-русски: [[FX: огонь | c=#ff7a1a]]. Эффект показывается карточкой в конце сообщения; 1–2 эффекта на пост и к месту (костёр, ливень, терминал, магия, тревога). Не в каждом посте. Игрок может сохранить эффект в коллекцию (★) или убрать (✕).",
+    "- Стиль всего чата: [[СКИН: name=Название; accent=#…; accent2=#…; txt=#…; muted=#…; bg=#…; bg2=#…; panel=#…; panel2=#…; line=#…; glow=0..30; font=mono|serif|sans; vignette=1; scan=1]] — меняет оформление чата под сцену (неоновая лаборатория, тёмное фэнтези, кровавая луна, лес…). Держи цвета контрастными и читаемыми: тёмный фон, светлый текст. Сброс: [[СКИН: сброс]]. Меняй, когда сцена того стоит, а не каждый ход; игрок может сбросить стиль плашкой 🎨 вверху.",
   ];
   if (S.pc) caps.push(
     "- Картинка сцены: [[ART: краткое описание сцены]] — приложение нарисует изображение локально и покажет его. Не чаще одной на пост и только если это украшает сцену."
@@ -1144,7 +1524,7 @@ function openChat(id) {
   S.id = id; S.chat = DATA.chats[id];
   autoStick = true;
   $("#chat-title").value = S.chat.title || "";
-  applyMode(); renderModeBtn();
+  applyMode(); applySkin(); renderModeBtn();
   S.worldCur = null;
   clearCanonCache();
   renderMessages(); renderWorld(); renderPersona();
@@ -1241,8 +1621,9 @@ function parseStateBlocks(text) {
 }
 function applyMachineBlocks(text) {
   const c = S.chat; if (!c) return false;
+  const skinChanged = applySkinTags(text);
   const r = parseStateBlocks(text);
-  if (!r.sets.length && !r.dels.length && !r.journal.length) return false;
+  if (!r.sets.length && !r.dels.length && !r.journal.length) return skinChanged;
   c.state = c.state || {};
   for (const [k, v] of r.sets) c.state[k] = v;
   for (const k of r.dels) delete c.state[k];
@@ -1381,6 +1762,23 @@ function renderConns() {
   });
   sel.value = SET.conn || "";
 }
+function renderSavedFx() {
+  const box = $("#fx-saved-list"); if (!box) return;
+  box.innerHTML = "";
+  const arr = SET.fx_saved || [];
+  if (!arr.length) { box.innerHTML = '<p class="muted">Пока пусто — сохраняй ★ понравившиеся эффекты из чата.</p>'; return; }
+  arr.forEach((x, idx) => {
+    const card = fxCardEl(x.spec, () => { SET.fx_saved.splice(idx, 1); persistSet(); renderSavedFx(); });
+    const sv = card.querySelector(".fx-save");
+    sv.textContent = "↪"; sv.title = "Вставить в сообщение";
+    sv.onclick = () => {
+      const inp = $("#input");
+      inp.value = (inp.value ? inp.value.replace(/\s+$/, "") + " " : "") + "[[FX: " + x.spec + "]]";
+      switchTab("chat"); inp.focus(); toast("Тег эффекта вставлен в поле ввода");
+    };
+    box.appendChild(card);
+  });
+}
 function renderSettings() {
   $("#s-provider").value = SET.provider || "gemini";
   $("#s-model").value = SET.model || "";
@@ -1415,6 +1813,7 @@ function renderSettings() {
       ? "готово: " + syncRepo() + (SET.sync_auto !== false ? " · авто-синк" : " · вручную")
       : "ещё не синхронизировалось";
   }
+  renderSavedFx();
 }
 
 /* ---------------- вкладки ---------------- */
@@ -1548,7 +1947,7 @@ function localSnapshot() {
       temperature: SET.temperature, top_p: SET.top_p, top_k: SET.top_k,
       keep_recent: SET.keep_recent, mem_every: SET.mem_every,
       rag: SET.rag, rag_chars: SET.rag_chars, conns: SET.conns || [],
-      prompts: SET.prompts || {},
+      prompts: SET.prompts || {}, fx_saved: SET.fx_saved || [],
     },
     chats,
   };
@@ -1586,6 +1985,7 @@ function applySyncedDoc(doc) {
     for (const k of keys) if (s[k] !== undefined) SET[k] = s[k];
     if (s.key) SET.key = s.key;                 // пустым не затираем уже введённый ключ
     if (Array.isArray(s.conns) && s.conns.length) SET.conns = s.conns;
+    if (Array.isArray(s.fx_saved) && s.fx_saved.length) SET.fx_saved = s.fx_saved;
     if (s.prompts) SET.prompts = Object.assign({}, SET.prompts, s.prompts);
     SET.sync_at = s.updatedAt || 0;
   }
@@ -1671,6 +2071,11 @@ async function init() {
     document.body.classList.toggle("zen");
     SET.zen = document.body.classList.contains("zen");
     persistSet();
+  };
+  const skinChip = $("#skin-chip");
+  if (skinChip) skinChip.onclick = () => {
+    if (!S.chat || !S.chat.skin) return;
+    S.chat.skin = null; persist(); applySkin(); toast("Стиль чата сброшен");
   };
   $("#input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
@@ -1870,7 +2275,7 @@ async function init() {
   document.body.dataset.mode = "base";
   renderChats();
   const ids = Object.keys(DATA.chats).sort((a, b) => DATA.chats[b].ts - DATA.chats[a].ts);
-  if (ids.length) openChat(ids[0]); else { renderModeBtn(); renderMessages(); }
+  if (ids.length) openChat(ids[0]); else { applyMode(); applySkin(); renderModeBtn(); renderMessages(); }
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   // первичная синхронизация при запуске (если включён авто-синк и есть токен)
