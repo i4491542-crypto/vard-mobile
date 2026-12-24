@@ -373,7 +373,7 @@ function migrateProvider(from) {
 }
 migrateProvider(rawSet);
 let DATA = { chats: {} };
-let S = { id: null, chat: null, worldCur: null };
+let S = { id: null, chat: null, worldCur: null, pc: false };
 
 /* загрузка основного стора: сперва IndexedDB, иначе миграция из localStorage */
 async function loadData() {
@@ -495,6 +495,7 @@ const BLOCKS = [
 function renderRich(s) {
   let h = esc(s);
   h = h.replace(/\[\[\s*(?:СТАТ|STATE|ЖУРНАЛ|JOURNAL|СТАТ-|STATE-)\s*:\s*[\s\S]*?\]\]/gi, "");
+  h = h.replace(/\[\[\s*ART\s*:\s*[\s\S]*?\]\]/gi, "");
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   h = h.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -524,6 +525,24 @@ function renderRich(s) {
         const before = t.slice(last, bm.index).trim();
         if (before) out.push(`<p>${applyInline(before)}</p>`);
         out.push(renderBar(bm[1]));
+        last = bm.index + bm[0].length;
+      }
+      const after = t.slice(last).trim();
+      if (after) out.push(`<p>${applyInline(after)}</p>`);
+      continue;
+    }
+    const abRx = /\[\[BTN\s*:\s*([^\]]+?)\]\]/gi;
+    if (abRx.test(t)) {
+      flush();
+      let last = 0, bm; abRx.lastIndex = 0;
+      while ((bm = abRx.exec(t))) {
+        const before = t.slice(last, bm.index).trim();
+        if (before) out.push(`<p>${applyInline(before)}</p>`);
+        const spec = bm[1];
+        const ix = spec.indexOf(">>");
+        const label = (ix >= 0 ? spec.slice(0, ix) : spec).trim();
+        const action = (ix >= 0 ? spec.slice(ix + 2) : spec).trim();
+        out.push(`<button class="act" data-act="${esc(action).replace(/"/g, "&quot;")}">${esc(label)}</button>`);
         last = bm.index + bm[0].length;
       }
       const after = t.slice(last).trim();
@@ -566,6 +585,21 @@ function renderMessages() {
       <div class="who">${m.role === "user" ? "❯" : "◆"}</div>
       <div class="body"><div class="text">${renderRich(m.content)}</div><div class="tools"></div></div>`;
     const tools = wrap.querySelector(".tools");
+    if (m.role === "assistant") {
+      const body = wrap.querySelector(".body");
+      if (m.art && m.art.length) {
+        for (const url of m.art) {
+          const img = document.createElement("img");
+          img.className = "art"; img.loading = "lazy"; img.src = url;
+          body.insertBefore(img, tools);
+        }
+      } else if (S.pc && m.artBrief) {
+        const gb = document.createElement("button");
+        gb.className = "ghost art-btn"; gb.textContent = "🎨 нарисовать сцену";
+        gb.onclick = () => genArt(m);
+        body.insertBefore(gb, tools);
+      }
+    }
     const bEdit = document.createElement("button"); bEdit.textContent = "✎ править";
     bEdit.onclick = () => editMsg(i, wrap.querySelector(".text"));
     const bDel = document.createElement("button"); bDel.textContent = "✕ удалить";
@@ -580,6 +614,24 @@ function renderMessages() {
   });
   if (autoStick) box.scrollTop = box.scrollHeight;
   persist();
+}
+
+const artBusy = new Set();
+async function genArt(m) {
+  if (!S.pc || !m || !m.artBrief || (m.art && m.art.length)) return;
+  const c = S.chat; if (!c) return;
+  const key = c.id + "|" + m.artBrief;
+  if (artBusy.has(key)) return;
+  artBusy.add(key);
+  toast("🎨 рисую сцену…");
+  try {
+    const r = await fetch("/api/art", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: c.id, brief: m.artBrief }) });
+    const d = await r.json();
+    if (d && d.path) { m.art = [d.path]; persist(); renderMessages(); }
+    else toast("Не удалось нарисовать", true);
+  } catch (e) { toast("Рисование доступно только на компе", true); }
+  finally { artBusy.delete(key); }
 }
 
 function editMsg(i, textEl) {
@@ -717,6 +769,15 @@ function buildSystem() {
   }
   if (c.memory && c.memory.trim()) parts.push("# Хроника (что уже было)\n" + c.memory.trim());
   if (p.mywishes && p.mywishes.trim()) parts.push("# Мои пожелания (от игрока — обязательно)\n" + p.mywishes.trim());
+  const caps = [
+    "# Интерактив в интерфейсе (по желанию, умеренно)",
+    "- Кнопки выбора: [[BTN: Текст кнопки >> что отправится за игрока]]. Приложение отрисует НАСТОЯЩУЮ кнопку; игрок жмёт — это уходит как его ход. Без >> отправится сам текст кнопки.",
+    "- Давай 1–4 кнопки, только когда есть явные варианты действия. Это подсказка, а не принуждение.",
+  ];
+  if (S.pc) caps.push(
+    "- Картинка сцены: [[ART: краткое описание сцены]] — приложение нарисует изображение локально и покажет его. Не чаще одной на пост и только если это украшает сцену."
+  );
+  parts.push(caps.join("\n"));
   return parts.join("\n\n");
 }
 function postHistory() {
@@ -1019,13 +1080,17 @@ async function send() {
 
   try {
     const full = await gmStream((t) => { tEl.innerHTML = renderRich(t); if (autoStick) box.scrollTop = box.scrollHeight; });
-    c.messages.push({ id: newId(), role: "assistant", content: full, ts: Date.now() });
+    const am = full.match(/\[\[\s*ART\s*:\s*([\s\S]*?)\]\]/i);
+    const aMsg = { id: newId(), role: "assistant", content: full, ts: Date.now() };
+    if (am) aMsg.artBrief = am[1].trim();
+    c.messages.push(aMsg);
     applyMachineBlocks(full);
     persist();
     wrap.remove(); renderMessages();
     if ($("#tab-journal").classList.contains("active")) renderJournal();
     if ($("#tab-persona").classList.contains("active")) renderState();
     autoMemory();
+    if (am && S.pc) genArt(aMsg);
     syncAuto();
   } catch (e) {
     wrap.remove();
@@ -1578,6 +1643,11 @@ function syncAuto() { if (SET.sync_auto && syncToken() && !syncBusy) syncNow("bo
 /* ---------------- init ---------------- */
 async function init() {
   await loadData();
+  // режим ПК: если страницу отдаёт локальный сервер — доступна рисовка
+  try {
+    const pr = await fetch("/api/pc", { cache: "no-store" });
+    if (pr.ok) { const pd = await pr.json(); S.pc = !!(pd && pd.pc); }
+  } catch (e) { S.pc = false; }
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
   $$("#tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 
@@ -1588,6 +1658,13 @@ async function init() {
   $("#chat-title").oninput = () => { if (S.chat) { S.chat.title = $("#chat-title").value; persist(); renderChats(); } };
 
   $("#btn-send").onclick = send;
+  $("#messages").addEventListener("click", (e) => {
+    const b = e.target.closest ? e.target.closest("button.act") : null;
+    if (!b) return;
+    if (busy) { toast("Мастер ещё отвечает…"); return; }
+    $("#input").value = b.dataset.act || b.textContent || "";
+    send();
+  });
   $("#messages").addEventListener("scroll", () => { autoStick = msgNearBottom(); });
   document.body.classList.toggle("zen", !!SET.zen);
   $("#btn-zen").onclick = () => {
