@@ -1,5 +1,5 @@
 /* Оболочка офлайн. Логика: сначала сеть (свежая версия), кэш — только запасной. */
-const CACHE = "vard-v15";
+const CACHE = "vard-v16";
 const ASSETS = ["./", "./index.html", "./app.js", "./style.css", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
