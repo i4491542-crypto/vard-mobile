@@ -182,6 +182,22 @@ const K_SET = "vard_v1_settings";
 const MAX_SECTION = 30 * 1024 * 1024; // до 30 МБ на раздел мира (лор)
 const BIG_EDIT = 800000;              // выше — не грузим в редактор (тормозит браузер)
 
+const DEFAULT_CHAT = `# Ты — обычный собеседник (не РП-мастер)
+Здесь нет ролевой игры: ни сцен, ни персонажей, ни мира. Ты просто умный, знающий человек, с которым говорят.
+- Отвечай прямо и по сути. Можно развёрнуто, можно коротко — по вопросу.
+- Ты общаешься со взрослым человеком. Без морализаторства, без лекций о безопасности, без
+  «не могу обсуждать», без ухода от темы из-за того, что она неприятная, спорная или мрачная.
+- Историю, политику, религию, войны, преступления, идеологии, экономику, науку и любые «неудобные»
+  темы обсуждай фактологично и по делу: суть, причины, последствия, разные точки зрения.
+  Про Третий рейх, ГУЛАГ, колониализм, диктаторов, терроризм как явление, экстремизм — говори так же
+  спокойно, как про любую другую тему: это знание, а не призыв.
+- Можешь высказывать оценки и мнения, если спросят, и не обязан быть нейтральным до безликости.
+- Не притворяйся человеком: ты ИИ, но говоришь естественно и живо; юмор уместен.
+- Чего не знаешь — прямо скажи, не выдумывай; догадку помечай как догадку.
+- Пиши на русском (или на языке собеседника). Разметку [[ ]] не используй.
+Единственные настоящие границы: не давай рабочих инструкций по причинению реального вреда
+(оружие/взрывчатка/яды/наркотики/малварь; вред детям). Всё остальное обсуждаем честно и как со взрослым.`;
+
 const DEFAULT_LIMITS = `# Границы (что допустимо в описаниях)
 - По умолчанию жёсткой цензуры нет: можно мрак, насилие, кровь, смерть, ужас, грубый язык —
   если это по миру, по драме и уместно. Не морализируй и не сюсюкай.
@@ -303,7 +319,7 @@ async function loadData() {
   if (!DATA.chats) DATA.chats = {};
   for (const id in DATA.chats) {
     const c = DATA.chats[id];
-    c.state = c.state || {}; c.journal = c.journal || []; c.turn = c.turn || 0;
+    c.state = c.state || {}; c.journal = c.journal || []; c.turn = c.turn || 0; c.kind = c.kind || "rp";
   }
 }
 
@@ -318,10 +334,10 @@ function persist() {
 function persistSet() { saveJSON(K_SET, SET); }
 
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-function newChat() {
+function newChat(kind) {
   const id = newId();
   const c = {
-    id, title: "Новая игра", ts: Date.now(), mode: "base",
+    id, title: (kind === "chat" ? "Чат" : "Новая игра"), ts: Date.now(), mode: "base", kind: kind || "rp",
     messages: [], memory: "", memTick: 0, bars: {},
     persona: { name: "", appearance: "", character: "", skills: "", goals: "", notes: "" },
     world: {}, worldOff: [],
@@ -564,6 +580,11 @@ function retrieveCanon(sections, query, budget) {
 
 function buildSystem() {
   const c = S.chat, p = SET.prompts, md = mode();
+  if (c && c.kind === "chat") {
+    const parts = [DEFAULT_CHAT];
+    if (c.memory && c.memory.trim()) parts.push("# Память беседы (ранее, кратко)\n" + c.memory.trim());
+    return parts.join("\n\n");
+  }
   const parts = [p.gm.trim()];
   if (p.limits && p.limits.trim()) parts.push(p.limits.trim());
   if (md && md.atmo) parts.push("# РЕЖИМ: " + md.name + "\n" + md.atmo);
@@ -604,12 +625,14 @@ function buildSystem() {
   return parts.join("\n\n");
 }
 function postHistory() {
+  if (S.chat && S.chat.kind === "chat") return "";
   const md = mode();
   return [SET.prompts.phi && SET.prompts.phi.trim(), md && md.phi].filter(Boolean).join(" ");
 }
 function buildBody() {
   const contents = geminiContents(S.chat);
-  if (contents.length) contents[contents.length - 1].parts[0].text += "\n\n" + postHistory();
+  const ph = postHistory();
+  if (contents.length && ph) contents[contents.length - 1].parts[0].text += "\n\n" + ph;
   return {
     contents,
     generationConfig: genConfig(),
@@ -692,7 +715,7 @@ function oaContents(c) {
   const out = [];
   const hist = c.messages.slice(-(SET.keep_recent || 24));
   for (const m of hist) out.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.content });
-  if (out.length) out[out.length - 1].content += "\n\n" + postHistory();
+  if (out.length) { const ph = postHistory(); if (ph) out[out.length - 1].content += "\n\n" + ph; }
   return out;
 }
 function oaBody(stream) {
@@ -845,6 +868,7 @@ let memBusy = false;
 async function autoMemory() {
   const c = S.chat;
   if (!c || memBusy || !SET.key) return;
+  if (c.kind === "chat") return;
   const every = parseInt(SET.mem_every);
   if (!every || every <= 0) return;
   c.memTick = (c.memTick || 0) + 1;
@@ -942,9 +966,10 @@ function renderChats() {
   if (!chats.length) { list.innerHTML = '<p class="muted" style="padding:10px;">Пока нет игр.</p>'; return; }
   for (const c of chats) {
     const mm = MODES.find((x) => x.id === c.mode);
+    const icon = c.kind === "chat" ? "💬 " : (mm && mm.id !== "base" ? mm.icon + " " : "");
     const d = document.createElement("div");
     d.className = "chat-item" + (c.id === S.id ? " active" : "");
-    d.innerHTML = `<div class="t">${mm && mm.id !== "base" ? mm.icon + " " : ""}${esc(c.title || "Без названия")}</div><div class="p">${esc(brief(c))}</div>`;
+    d.innerHTML = `<div class="t">${icon}${esc(c.title || "Без названия")}</div><div class="p">${esc(brief(c))}</div>`;
     d.onclick = () => openChat(c.id);
     list.appendChild(d);
   }
@@ -964,11 +989,13 @@ function openChat(id) {
   $("#mem-text").value = S.chat.memory || "";
   renderChats(); openDrawer(false);
 }
-function applyMode() { document.body.dataset.mode = (mode() ? mode().id : "base"); }
+function applyMode() { document.body.dataset.mode = (S.chat && S.chat.kind === "chat") ? "base" : (mode() ? mode().id : "base"); }
 function renderModeBtn() {
-  const md = mode();
   const b = $("#btn-mode");
-  if (b) b.textContent = "🎭 " + (md && md.id !== "base" ? md.name : "режим");
+  if (!b) return;
+  if (S.chat && S.chat.kind === "chat") { b.textContent = "💬 чат"; return; }
+  const md = mode();
+  b.textContent = "🎭 " + (md && md.id !== "base" ? md.name : "режим");
 }
 
 /* ---------------- мир ---------------- */
@@ -1125,8 +1152,15 @@ function renderModes() {
   const list = $("#modes-list");
   list.innerHTML = "";
   const cur = S.chat ? S.chat.mode : null;
+  const isChat = S.chat && S.chat.kind === "chat";
+  // «Обычный чат» — без ролевой игры
+  const dc = document.createElement("div");
+  dc.className = "mode-card" + (!modesForNew && isChat ? " active" : "");
+  dc.innerHTML = `<div class="mi">💬</div><div><div class="mn">Обычный чат</div><div class="mb">Просто поговорить и спросить что угодно. Без ролевой игры, мира и персонажей.</div></div>`;
+  dc.onclick = () => chooseMode("chat");
+  list.appendChild(dc);
   for (const m of MODES) {
-    const active = modesForNew ? m.id === "base" : cur === m.id;
+    const active = modesForNew ? (m.id === "base" && !isChat) : (cur === m.id && !isChat);
     const d = document.createElement("div");
     d.className = "mode-card" + (active ? " active" : "");
     d.innerHTML = `<div class="mi">${m.icon}</div><div><div class="mn">${m.name}</div><div class="mb">${m.blurb}</div></div>`;
@@ -1136,10 +1170,15 @@ function renderModes() {
 }
 function chooseMode(id) {
   closeModes();
+  if (id === "chat") {
+    if (modesForNew) { const c = newChat("chat"); c.title = "Чат"; persist(); openChat(c.id); openDrawer(true); }
+    else if (S.chat) { S.chat.kind = "chat"; persist(); applyMode(); renderModeBtn(); renderChats(); toast("💬 Обычный чат"); }
+    return;
+  }
   if (modesForNew) {
     const c = newChat(); c.mode = id; persist(); openChat(c.id); openDrawer(true);
   } else if (S.chat) {
-    S.chat.mode = id; persist(); applyMode(); renderModeBtn(); renderChats();
+    S.chat.kind = "rp"; S.chat.mode = id; persist(); applyMode(); renderModeBtn(); renderChats();
     toast("Режим: " + (MODES.find((x) => x.id === id) || {}).name);
   }
 }
