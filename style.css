@@ -275,3 +275,17 @@ button.danger { background: transparent; color: var(--danger); border: 1px solid
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 .err { color: var(--danger); text-shadow: none; }
+
+/* focus mode: hide panels, keep log + input */
+#btn-zen { background: transparent; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; cursor: pointer; font: inherit; font-size: 16px; flex: none; }
+#btn-zen:active { transform: scale(.96); }
+body.zen #tabs,
+body.zen .msg .tools,
+body.zen #btn-mode,
+body.zen #btn-dice { display: none !important; }
+body.zen #topbar { border-bottom: none; }
+body.zen #topbar #btn-menu,
+body.zen #topbar #chat-title,
+body.zen #topbar #btn-new { display: none !important; }
+body.zen #btn-zen { margin-left: auto; opacity: .6; }
+#btn-zen:active { color: var(--accent); }
