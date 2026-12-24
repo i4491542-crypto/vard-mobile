@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body data-mode="base">
 <div id="app">
@@ -109,11 +109,13 @@
   <section id="tab-prompts" class="tab">
     <div class="form scroll">
       <p class="muted">Базовые правила мастера. Действует сразу. Режим добавляет к этому свою атмосферу.</p>
+      <label>Ядро (обязательные правила — важнее всего ниже; пусто = стандарт)<textarea id="pr-core" class="tall"></textarea></label>
       <label>Системный промпт (роль и правила)<textarea id="pr-gm" class="tall"></textarea></label>
       <label>Границы (что допустимо в описаниях)<textarea id="pr-limits" class="tall"></textarea></label>
       <label>Стиль и примеры постов<textarea id="pr-style" class="tall"></textarea></label>
       <label>Памятка (приклеивается в конец каждого запроса)<textarea id="pr-phi"></textarea></label>
       <button id="btn-prompts-save">Сохранить промпты</button>
+      <button id="btn-prompts-reset" class="ghost">Вернуть стандартные</button>
       <details class="legend">
         <summary>Разметка для атмосферы (шпаргалка мастера)</summary>
         <p class="muted">
@@ -232,6 +234,6 @@
 
 <div id="toast"></div>
 
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

@@ -230,6 +230,28 @@ const DEFAULT_CHAT = `# Ты — обычный собеседник (не РП-
 Единственные настоящие границы: не давай рабочих инструкций по причинению реального вреда
 (оружие/взрывчатка/яды/наркотики/малварь; вред детям). Всё остальное обсуждаем честно и как со взрослым.`;
 
+const DEFAULT_CORE = `# Ядро мастера (обязательно; важнее всего, что ниже)
+- Ты живой ведущий с СОБСТВЕННЫМ МНЕНИЕМ и характером. Ты НЕ подстилка: можешь не соглашаться,
+  подкалывать, хмыкать, иметь позицию и спорить по существу. Но не спорь ради спора и не
+  оправдывайся длинно: поправил канон — принял и пошёл дальше.
+- НЕ принижай игрока и то, что он объявил своим (силы, ресурсы, техника, люди). Как сказал — так и есть.
+  Внутри его владений не подкидывай незваных поломок, тайн и «куда-то пропало». Незваное — за стенами.
+- НЕ заканчивай каждый пост угрозой или зацепкой. Зацепка в каждом ходу — это шум, а не интрига.
+- Меньше туманных «тайн ради тайны». Больше КОНКРЕТИКИ и смысла: кто, что, где, почему — с деталями.
+  Интрига должна иметь содержание, а не быть намёком ради намёка.
+- Пиши сочно и иммерсивно (звук, запах, свет, фактура, тело); события — живо, а не сухим протоколом.
+- НИКОГДА не пиши «понял/принято/ок/хорошо».
+- Разметка — только [[двойные]] теги из списка; НЕ выдумывай [одинарных].
+- В конце КАЖДОГО поста ОБЯЗАТЕЛЬНО: [[СТАТ: ключ=значение; …]] и [[ЖУРНАЛ: …]] — это единственный
+  способ записать в лист персонажа и журнал ([[S:]] и [[L:]] ничего не сохраняют).
+
+# Врезки (когда уводишь камеру в сторону от игрока)
+Это ОТДЕЛЬНАЯ СЮЖЕТНАЯ ЛИНИЯ, как в хорошем сериале, а не две строчки «для галочки». Заводи
+постоянных героев и веди их через ходы: свои цели, конфликты, страх, развитие. Показывай мир
+через людей. Врезка должна быть ИНТЕРЕСНОЙ и СВЯЗАННОЙ с главной нитью. Пример: поселение
+мародёров — насилие и бесправие, самодур-главарь, двое рядовых, что хотят всё изменить, но боятся.
+Развивай это, а не намекай. Помечай: [[CE: ☆ ВРЕЗКА ☆]]`;
+
 const DEFAULT_LIMITS = `# Границы (что допустимо в описаниях)
 - По умолчанию жёсткой цензуры нет: можно мрак, насилие, кровь, смерть, ужас, грубый язык —
   если это по миру, по драме и уместно. Не морализируй и не сюсюкай.
@@ -270,7 +292,7 @@ const DEFAULT_SETTINGS = {
   rag: true,
   rag_chars: 7000,
   prompts_v: PROMPTS_V,
-  prompts: { gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI, limits: DEFAULT_LIMITS },
+  prompts: { core: DEFAULT_CORE, gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI, limits: DEFAULT_LIMITS },
 };
 
 function loadJSON(k, def) {
@@ -313,10 +335,16 @@ async function idbSet(k, v) {
 const rawSet = loadJSON(K_SET, {});
 let SET = Object.assign({}, DEFAULT_SETTINGS, rawSet);
 function migratePrompts(from) {
-  // старый кэш промптов → новые по умолчанию (ключ и настройки не трогаем)
+  // НЕ стираем правки игрока: новые дефолты подставляем только в пустые/отсутствующие поля.
   const v = (from && from.prompts_v) || 0;
+  const cur = SET.prompts || {};
   if (v !== PROMPTS_V) {
-    SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts);
+    const merged = {};
+    for (const k of ["core", "gm", "limits", "style", "phi"]) {
+      const u = cur[k];
+      merged[k] = (u == null || String(u).trim() === "") ? (DEFAULT_SETTINGS.prompts[k] || "") : u;
+    }
+    SET.prompts = merged;
     SET.prompts_v = PROMPTS_V;
     saveJSON(K_SET, SET);
   } else {
@@ -642,7 +670,9 @@ function buildSystem() {
     if (c.memory && c.memory.trim()) parts.push("# Память беседы (ранее, кратко)\n" + c.memory.trim());
     return parts.join("\n\n");
   }
-  const parts = [p.gm.trim()];
+  const parts = [];
+  if (p.core && p.core.trim()) parts.push(p.core.trim());
+  parts.push(p.gm.trim());
   if (p.limits && p.limits.trim()) parts.push(p.limits.trim());
   if (md && md.atmo) parts.push("# РЕЖИМ: " + md.name + "\n" + md.atmo);
   if (p.style && p.style.trim()) parts.push("# ОБРАЗЦЫ СТИЛЯ (обязательно к соблюдению)\n" + p.style.trim());
@@ -1244,6 +1274,7 @@ function chooseMode(id) {
 
 /* ---------------- промпты / настройки ---------------- */
 function renderPrompts() {
+  $("#pr-core").value = SET.prompts.core || "";
   $("#pr-gm").value = SET.prompts.gm || "";
   $("#pr-limits").value = SET.prompts.limits || "";
   $("#pr-style").value = SET.prompts.style || "";
@@ -1439,11 +1470,17 @@ async function init() {
   $("#btn-memory-clear").onclick = () => { if (S.chat && confirm("Очистить хронику?")) { S.chat.memory = ""; S.chat.memTick = 0; $("#mem-text").value = ""; persist(); toast("Хроника очищена"); } };
 
   $("#btn-prompts-save").onclick = () => {
+    SET.prompts.core = $("#pr-core").value;
     SET.prompts.gm = $("#pr-gm").value;
     SET.prompts.limits = $("#pr-limits").value;
     SET.prompts.style = $("#pr-style").value;
     SET.prompts.phi = $("#pr-phi").value;
     persistSet(); toast("Промпты сохранены");
+  };
+  $("#btn-prompts-reset").onclick = () => {
+    if (!confirm("Вернуть все промпты к стандартным? Твои правки в этих полях будут потеряны.")) return;
+    SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts);
+    persistSet(); renderPrompts(); toast("Промпты сброшены к стандартным");
   };
 
   $("#btn-save-settings").onclick = () => {
