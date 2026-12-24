@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body data-mode="base">
 <div id="app">
@@ -109,7 +109,7 @@
   <!-- ПРОМПТЫ -->
   <section id="tab-prompts" class="tab">
     <div class="form scroll">
-      <p class="muted">Базовые правила мастера. Действует сразу. Режим добавляет к этому свою атмосферу.</p>
+      <p class="muted">Короткие правила мастера: формат и суть. Действуют сразу; режим добавляет атмосферу. Хочешь своё — пиши в «Мои пожелания», обновления их не трогают.</p>
       <label>Мои пожелания (твоё — подставляется всегда, обновления его не сбрасывают)<textarea id="pr-wishes" class="tall"></textarea></label>
       <label>Ядро (обязательные правила — важнее всего ниже; пусто = стандарт)<textarea id="pr-core" class="tall"></textarea></label>
       <label>Системный промпт (роль и правила)<textarea id="pr-gm" class="tall"></textarea></label>
@@ -134,6 +134,7 @@
           Служебные (мастер → приложению, игрок их не видит): <code>[[СТАТ: Локация=Порт; Дата=4-й день осени]]</code> обновляет лист персонажа, <code>[[ЖУРНАЛ: что случилось]]</code> пишет в журнал.<br>
           Живые анимации: <code>[[FX: огонь | c=#ff7a1a]]</code> — пресеты fire, embers, rain, snow, stars, neon, scan, radar, portal, pulse, orbit, wave, glitch, smoke, candle, lightning, equalizer, fog.<br>
           Стиль всего чата: <code>[[СКИН: accent=#29e6ff; bg=#04060c; txt=#8ff0ff; name=Неон]]</code>, сброс: <code>[[СКИН: сброс]]</code>.<br>
+          Фон-силуэт из 0 и 1: <code>[[СКИН: bgfx=ai]]</code> (или пресет <code>[[FX: ии]]</code>); ещё фоны: stars, rain, snow, embers, fog, orbit, radar; <code>bgfx=off</code> — убрать. В режиме «Я — ИИ» фон включается сам.<br>
           Полные имена тоже работают: <code>[[red: …]]</code>, <code>[[SYS: …]]</code>, <code>[[TITLE: …]]</code> и т.д.
         </p>
       </details>
@@ -263,6 +264,6 @@
 
 <div id="toast"></div>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
