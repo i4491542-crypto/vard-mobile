@@ -292,7 +292,7 @@ const DEFAULT_SETTINGS = {
   rag: true,
   rag_chars: 7000,
   prompts_v: PROMPTS_V,
-  prompts: { core: DEFAULT_CORE, gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI, limits: DEFAULT_LIMITS },
+  prompts: { core: DEFAULT_CORE, gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI, limits: DEFAULT_LIMITS, mywishes: "" },
 };
 
 function loadJSON(k, def) {
@@ -340,7 +340,7 @@ function migratePrompts(from) {
   const cur = SET.prompts || {};
   if (v !== PROMPTS_V) {
     const merged = {};
-    for (const k of ["core", "gm", "limits", "style", "phi"]) {
+    for (const k of ["core", "gm", "limits", "style", "phi", "mywishes"]) {
       const u = cur[k];
       merged[k] = (u == null || String(u).trim() === "") ? (DEFAULT_SETTINGS.prompts[k] || "") : u;
     }
@@ -668,6 +668,7 @@ function buildSystem() {
   if (c && c.kind === "chat") {
     const parts = [DEFAULT_CHAT];
     if (c.memory && c.memory.trim()) parts.push("# Память беседы (ранее, кратко)\n" + c.memory.trim());
+    if (p.mywishes && p.mywishes.trim()) parts.push("# Мои пожелания (от игрока — обязательно)\n" + p.mywishes.trim());
     return parts.join("\n\n");
   }
   const parts = [];
@@ -709,6 +710,7 @@ function buildSystem() {
     }
   }
   if (c.memory && c.memory.trim()) parts.push("# Хроника (что уже было)\n" + c.memory.trim());
+  if (p.mywishes && p.mywishes.trim()) parts.push("# Мои пожелания (от игрока — обязательно)\n" + p.mywishes.trim());
   return parts.join("\n\n");
 }
 function postHistory() {
@@ -1274,6 +1276,7 @@ function chooseMode(id) {
 
 /* ---------------- промпты / настройки ---------------- */
 function renderPrompts() {
+  $("#pr-wishes").value = SET.prompts.mywishes || "";
   $("#pr-core").value = SET.prompts.core || "";
   $("#pr-gm").value = SET.prompts.gm || "";
   $("#pr-limits").value = SET.prompts.limits || "";
@@ -1470,6 +1473,7 @@ async function init() {
   $("#btn-memory-clear").onclick = () => { if (S.chat && confirm("Очистить хронику?")) { S.chat.memory = ""; S.chat.memTick = 0; $("#mem-text").value = ""; persist(); toast("Хроника очищена"); } };
 
   $("#btn-prompts-save").onclick = () => {
+    SET.prompts.mywishes = $("#pr-wishes").value;
     SET.prompts.core = $("#pr-core").value;
     SET.prompts.gm = $("#pr-gm").value;
     SET.prompts.limits = $("#pr-limits").value;
@@ -1478,8 +1482,8 @@ async function init() {
     persistSet(); toast("Промпты сохранены");
   };
   $("#btn-prompts-reset").onclick = () => {
-    if (!confirm("Вернуть все промпты к стандартным? Твои правки в этих полях будут потеряны.")) return;
-    SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts);
+    if (!confirm("Вернуть все промпты к стандартным? Твои правки в этих полях будут потеряны (кроме «Мои пожелания»).")) return;
+    SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts, { mywishes: SET.prompts.mywishes || "" });
     persistSet(); renderPrompts(); toast("Промпты сброшены к стандартным");
   };
 
