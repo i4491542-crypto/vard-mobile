@@ -1762,6 +1762,43 @@ function renderConns() {
   });
   sel.value = SET.conn || "";
 }
+async function checkKey() {
+  const st = $("#key-status");
+  const typed = ($("#s-key").value || "").trim();
+  const key = typed || SET.key || "";
+  if (!key) { toast("Сначала вставь ключ", true); return; }
+  const provider = ($("#s-provider") && $("#s-provider").value) || SET.provider || "gemini";
+  const base = ((($("#s-base") && $("#s-base").value.trim()) || SET.base_url || "")).replace(/\/+$/, "");
+  const model = ((($("#s-model") && $("#s-model").value.trim()) || SET.model || "")).trim() || "deepseek/deepseek-v4.1-flash";
+  const say = (t, isErr) => { if (st) { st.textContent = t; st.className = isErr ? "err" : "muted"; } };
+  say("проверяю ключ…", false);
+  try {
+    let r, label;
+    if (provider === "openai") {
+      if (!base) throw new Error("пустой Base URL");
+      const url = (/\/v\d+$/.test(base) ? base : base + "/v1") + "/chat/completions";
+      r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: "ping" }], max_tokens: 16, stream: false }) });
+      label = new URL(url).host;
+    } else {
+      r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(key));
+      label = "generativelanguage.googleapis.com";
+    }
+    if (r.ok) {
+      say("✔ ключ рабочий (" + label + (typed ? "; не забудь «Сохранить настройки»" : "") + ")", false);
+      toast("Ключ рабочий ✔");
+      return;
+    }
+    let msg = "";
+    try { const j = await r.json(); msg = (j.error && (j.error.message || (typeof j.error === "string" ? j.error : ""))) || ""; } catch (e) {}
+    const bad = (r.status === 401 || r.status === 403);
+    say("✖ " + label + ": " + r.status + (bad ? " — ключ не подходит" : (msg ? " — " + String(msg).slice(0, 90) : "")), true);
+    toast("Ключ не прошёл", true);
+  } catch (e) {
+    say("✖ не смог проверить: " + String(e.message || e).slice(0, 90), true);
+    toast("Ошибка проверки ключа", true);
+  }
+}
 function renderSavedFx() {
   const box = $("#fx-saved-list"); if (!box) return;
   box.innerHTML = "";
@@ -1784,8 +1821,18 @@ function renderSettings() {
   $("#s-model").value = SET.model || "";
   $("#s-base").value = SET.base_url || "";
   $("#s-reason").value = SET.reasoning_effort || "";
-  $("#s-key").placeholder = SET.key ? "ключ задан (оставь пустым, чтобы не менять)" : "вставь ключ";
+  $("#s-key").placeholder = SET.key ? "ключ сохранён — вставь новый, чтобы заменить" : "вставь ключ";
   $("#s-key").value = "";
+  const ks = $("#key-status");
+  if (ks) {
+    if (!SET.key) { ks.textContent = "ключ ещё не введён"; ks.className = "err"; }
+    else {
+      let host = "";
+      try { host = new URL(SET.base_url || "").host; } catch (e) { host = SET.base_url || ""; }
+      ks.textContent = "ключ сохранён · используется с: " + (host || "провайдер не настроен");
+      ks.className = "muted";
+    }
+  }
   renderConns();
   const b = ($("#s-base").value || "");
   if (/proxyapi/.test(b)) $("#s-preset").value = "proxyapi";
@@ -2205,6 +2252,7 @@ async function init() {
   $("#btn-sync-now").onclick = () => syncNow("both");
   $("#btn-sync-pull").onclick = () => syncNow("pull");
   $("#btn-sync-push").onclick = () => syncNow("push");
+  $("#btn-check-key").onclick = checkKey;
   $("#s-provider").onchange = () => {
     const p = $("#s-provider").value;
     if (p === "openai" && /generativelanguage/.test($("#s-base").value)) $("#s-base").value = "https://api.proxyapi.ru/v1";

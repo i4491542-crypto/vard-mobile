@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body data-mode="base">
 <div id="app">
@@ -173,6 +173,10 @@
       <label>Модель<input id="s-model"></label>
       <label>Base URL (напр. https://api.proxyapi.ru/v1)<input id="s-base"></label>
       <label>API-ключ<input id="s-key" placeholder="ключ"></label>
+      <div class="row" style="margin:-4px 0 8px;">
+        <button id="btn-check-key" class="ghost" type="button">🔑 Проверить ключ</button>
+        <span id="key-status" class="muted" style="font-size:12px; align-self:center;"></span>
+      </div>
       <label>Рассуждения (OpenAI-совместимые; «выкл» дешевле)
         <select id="s-reason">
           <option value="">не задавать</option>
@@ -259,6 +263,6 @@
 
 <div id="toast"></div>
 
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
