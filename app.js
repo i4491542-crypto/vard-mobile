@@ -291,6 +291,12 @@ const DEFAULT_SETTINGS = {
   mem_every: 6,
   rag: true,
   rag_chars: 7000,
+  // --- синхронизация между устройствами через GitHub (приватный файл) ---
+  sync_token: "",              // GitHub-токен (classic, право repo)
+  sync_repo: "i4491542-crypto/vard-sync", // приватный репозиторий для общего файла
+  sync_auto: true,             // авто-синк после каждого хода и при открытии
+  sync_at: 0,                  // время последней синхронизации настроек (мс)
+  sync_path: "vard-sync.json", // путь к файлу внутри репозитория
   prompts_v: PROMPTS_V,
   prompts: { core: DEFAULT_CORE, gm: DEFAULT_GM, style: DEFAULT_STYLE, phi: DEFAULT_PHI, limits: DEFAULT_LIMITS, mywishes: "" },
 };
@@ -1020,6 +1026,7 @@ async function send() {
     if ($("#tab-journal").classList.contains("active")) renderJournal();
     if ($("#tab-persona").classList.contains("active")) renderState();
     autoMemory();
+    syncAuto();
   } catch (e) {
     wrap.remove();
     c.messages.push({ id: newId(), role: "assistant", content: "⚠ " + e.message, ts: Date.now() });
@@ -1332,6 +1339,17 @@ function renderSettings() {
   $("#s-memevery").value = SET.mem_every ?? 6;
   $("#s-rag").checked = SET.rag !== false;
   $("#s-ragchars").value = SET.rag_chars ?? 7000;
+  // синхронизация
+  $("#s-sync-token").value = "";
+  $("#s-sync-token").placeholder = SET.sync_token ? "токен задан (оставь пустым, чтобы не менять)" : "ghp_… вставь токен";
+  $("#s-sync-repo").value = SET.sync_repo || "";
+  $("#s-sync-auto").checked = SET.sync_auto !== false;
+  const ss = $("#sync-status");
+  if (ss) {
+    ss.textContent = syncToken()
+      ? "готово: " + syncRepo() + (SET.sync_auto !== false ? " · авто-синк" : " · вручную")
+      : "ещё не синхронизировалось";
+  }
 }
 
 /* ---------------- вкладки ---------------- */
@@ -1368,6 +1386,194 @@ function importAll(file) {
   };
   r.readAsText(file);
 }
+
+/* ================= синхронизация с GitHub (общий приватный файл) =================
+   Один файл в приватном репозитории. Оба устройства (телефон и комп) кладут туда
+   снимок и забирают чужой. Каждая игра — по времени: чья версия свежее, та и берётся.
+   Ключи и промпты тоже синхронятся. Токен хранится только у тебя (в этом браузере).
+================================================================================== */
+const GH_API = "https://api.github.com";
+let syncBusy = false;
+
+function syncToken() { return String(SET.sync_token || "").trim(); }
+function syncRepo() { return String(SET.sync_repo || "").trim().replace(/^\/+|\/+$/g, ""); }
+function syncPath() { return String(SET.sync_path || "vard-sync.json").trim(); }
+
+function b64enc(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function b64dec(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder("utf-8").decode(bytes);
+}
+function hmNow() { const d = new Date(); const z = (n) => String(n).padStart(2, "0"); return z(d.getHours()) + ":" + z(d.getMinutes()); }
+
+async function ghReq(method, path, body) {
+  const r = await fetch(GH_API + path, {
+    method,
+    headers: Object.assign({
+      "Authorization": "Bearer " + syncToken(),
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    }, body ? { "Content-Type": "application/json" } : {}),
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+  });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  return { ok: r.ok, status: r.status, json: j };
+}
+
+async function ghEnsureRepo() {
+  const repo = syncRepo();
+  if (!repo || repo.indexOf("/") < 0) throw new Error("Укажи репозиторий вида «логин/vard-sync»");
+  let r = await ghReq("GET", "/repos/" + repo);
+  if (r.ok) return;
+  if (r.status === 404) {
+    const name = repo.split("/")[1];
+    const c = await ghReq("POST", "/user/repos", { name, private: true, auto_init: true, description: "Vard — синхронизация между устройствами" });
+    if (c.ok || c.status === 422) return;
+    throw new Error("Не создать репозиторий: " + ((c.json && c.json.message) || c.status));
+  }
+  if (r.status === 401) throw new Error("Токен неверный или истёк");
+  if (r.status === 403) throw new Error("Токену не хватает прав (нужно «repo»)");
+  throw new Error("GitHub: " + ((r.json && r.json.message) || r.status));
+}
+
+async function ghGetFile() {
+  const r = await ghReq("GET", "/repos/" + syncRepo() + "/contents/" + syncPath());
+  if (r.status === 404) return { doc: null, sha: null };
+  if (!r.ok) throw new Error("Чтение: " + ((r.json && r.json.message) || r.status));
+  let doc = null;
+  try { doc = JSON.parse(b64dec(r.json.content || "")); } catch (e) {}
+  return { doc, sha: r.json.sha };
+}
+
+async function ghPutFile(doc, sha) {
+  const body = { message: "sync " + new Date().toISOString(), content: b64enc(JSON.stringify(doc)) };
+  if (sha) body.sha = sha;
+  const r = await ghReq("PUT", "/repos/" + syncRepo() + "/contents/" + syncPath(), body);
+  if (r.ok) return true;
+  if (r.status === 409 || r.status === 422) return false; // конфликт — перечитаем и повторим
+  throw new Error("Запись: " + ((r.json && r.json.message) || r.status));
+}
+
+function chatUpdated(c) {
+  let t = c.updatedAt || 0;
+  if (c.ts && c.ts > t) t = c.ts;
+  for (const m of (c.messages || [])) if (m.ts && m.ts > t) t = m.ts;
+  return t;
+}
+
+function localSnapshot() {
+  const chats = {};
+  for (const id in DATA.chats) {
+    const c = DATA.chats[id];
+    chats[id] = Object.assign({}, c, { updatedAt: chatUpdated(c) });
+  }
+  return {
+    v: 1,
+    updatedAt: Date.now(),
+    settings: {
+      updatedAt: SET.sync_at || 0,
+      key: SET.key || "", provider: SET.provider || "", base_url: SET.base_url || "",
+      model: SET.model || "", reasoning_effort: SET.reasoning_effort || "",
+      temperature: SET.temperature, top_p: SET.top_p, top_k: SET.top_k,
+      keep_recent: SET.keep_recent, mem_every: SET.mem_every,
+      rag: SET.rag, rag_chars: SET.rag_chars, conns: SET.conns || [],
+      prompts: SET.prompts || {},
+    },
+    chats,
+  };
+}
+
+function mergeDocs(local, remote) {
+  const out = { v: 1, updatedAt: Date.now(), chats: {}, settings: null };
+  const lc = (local && local.chats) || {}, rc = (remote && remote.chats) || {};
+  const ids = new Set(Object.keys(lc).concat(Object.keys(rc)));
+  ids.forEach((id) => {
+    const a = lc[id], b = rc[id];
+    if (a && b) out.chats[id] = chatUpdated(a) >= chatUpdated(b) ? a : b;
+    else out.chats[id] = a || b;
+  });
+  const ls = (local && local.settings) || { updatedAt: 0 };
+  const rs = (remote && remote.settings) || { updatedAt: 0 };
+  out.settings = ((ls.updatedAt || 0) >= (rs.updatedAt || 0)) ? ls : rs;
+  return out;
+}
+
+function applySyncedDoc(doc) {
+  if (!doc) return;
+  DATA.chats = DATA.chats || {};
+  for (const id in (doc.chats || {})) {
+    const c = doc.chats[id];
+    DATA.chats[id] = Object.assign({}, DATA.chats[id] || {}, c);
+    if (!DATA.chats[id].kind) DATA.chats[id].kind = "rp";
+    DATA.chats[id].state = DATA.chats[id].state || {};
+    DATA.chats[id].journal = DATA.chats[id].journal || [];
+  }
+  const s = doc.settings || {};
+  if ((s.updatedAt || 0) >= (SET.sync_at || 0)) {
+    const keys = ["provider", "base_url", "model", "reasoning_effort", "temperature",
+      "top_p", "top_k", "keep_recent", "mem_every", "rag", "rag_chars"];
+    for (const k of keys) if (s[k] !== undefined) SET[k] = s[k];
+    if (s.key) SET.key = s.key;                 // пустым не затираем уже введённый ключ
+    if (Array.isArray(s.conns) && s.conns.length) SET.conns = s.conns;
+    if (s.prompts) SET.prompts = Object.assign({}, SET.prompts, s.prompts);
+    SET.sync_at = s.updatedAt || 0;
+  }
+  persist(); persistSet();
+}
+
+function refreshAfterSync() {
+  renderChats();
+  if (S.id && DATA.chats[S.id]) openChat(S.id);
+  else { const ids = Object.keys(DATA.chats).sort((a, b) => DATA.chats[b].ts - DATA.chats[a].ts); if (ids.length) openChat(ids[0]); }
+  if ($("#tab-settings").classList.contains("active")) renderSettings();
+  if ($("#tab-prompts").classList.contains("active")) renderPrompts();
+}
+
+async function syncNow(mode) {
+  if (syncBusy) return;
+  // если открыты настройки — подхватываем только что введённые поля, чтобы не заставлять жать «Сохранить»
+  if ($("#tab-settings").classList.contains("active")) {
+    const tEl = $("#s-sync-token"), rEl = $("#s-sync-repo"), aEl = $("#s-sync-auto");
+    if (tEl && tEl.value.trim()) SET.sync_token = tEl.value.trim();
+    if (rEl && rEl.value.trim()) SET.sync_repo = rEl.value.trim();
+    if (aEl) SET.sync_auto = aEl.checked;
+    persistSet();
+  }
+  if (!syncToken()) { toast("Сначала вставь GitHub-токен", true); return; }
+  const st = $("#sync-status");
+  const say = (t) => { if (st) st.textContent = t; };
+  syncBusy = true;
+  say("Синхронизирую…");
+  try {
+    await ghEnsureRepo();
+    let g = await ghGetFile();
+    let merged = g.doc ? mergeDocs(localSnapshot(), g.doc) : localSnapshot();
+    applySyncedDoc(merged);
+    refreshAfterSync();
+    if (mode === "pull") { say("Скачано ✔ " + hmNow()); toast("Скачано ✔"); return; }
+    let ok = await ghPutFile(merged, g.sha);
+    for (let i = 0; !ok && i < 3; i++) {
+      const gg = await ghGetFile();
+      merged = mergeDocs(localSnapshot(), gg.doc || merged);
+      applySyncedDoc(merged);
+      ok = await ghPutFile(merged, gg.sha);
+    }
+    if (ok) SET.sync_at = merged.settings && merged.settings.updatedAt || SET.sync_at;
+    persistSet();
+    say((ok ? "Синхронизировано ✔ " : "Не удалось залить ") + hmNow());
+    toast(ok ? "Синхронизировано ✔" : "Не удалось залить", !ok);
+  } catch (e) {
+    say("Ошибка: " + e.message);
+    toast(e.message.slice(0, 90), true);
+  } finally { syncBusy = false; }
+}
+function syncAuto() { if (SET.sync_auto && syncToken() && !syncBusy) syncNow("both"); }
 
 /* ---------------- init ---------------- */
 async function init() {
@@ -1479,11 +1685,13 @@ async function init() {
     SET.prompts.limits = $("#pr-limits").value;
     SET.prompts.style = $("#pr-style").value;
     SET.prompts.phi = $("#pr-phi").value;
+    SET.sync_at = Date.now();
     persistSet(); toast("Промпты сохранены");
   };
   $("#btn-prompts-reset").onclick = () => {
     if (!confirm("Вернуть все промпты к стандартным? Твои правки в этих полях будут потеряны (кроме «Мои пожелания»).")) return;
     SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts, { mywishes: SET.prompts.mywishes || "" });
+    SET.sync_at = Date.now();
     persistSet(); renderPrompts(); toast("Промпты сброшены к стандартным");
   };
 
@@ -1504,8 +1712,17 @@ async function init() {
     SET.rag = $("#s-rag").checked;
     SET.rag_chars = parseInt($("#s-ragchars").value) || 7000;
     if ($("#s-connname").value.trim()) saveConn(false);
+    const syncT = $("#s-sync-token").value.trim();
+    if (syncT) SET.sync_token = syncT;
+    const syncR = $("#s-sync-repo").value.trim();
+    if (syncR) SET.sync_repo = syncR;
+    SET.sync_auto = $("#s-sync-auto").checked;
+    SET.sync_at = Date.now();
     persistSet(); renderSettings(); toast("Настройки сохранены");
   };
+  $("#btn-sync-now").onclick = () => syncNow("both");
+  $("#btn-sync-pull").onclick = () => syncNow("pull");
+  $("#btn-sync-push").onclick = () => syncNow("push");
   $("#s-provider").onchange = () => {
     const p = $("#s-provider").value;
     if (p === "openai" && /generativelanguage/.test($("#s-base").value)) $("#s-base").value = "https://api.proxyapi.ru/v1";
@@ -1579,6 +1796,8 @@ async function init() {
   if (ids.length) openChat(ids[0]); else { renderModeBtn(); renderMessages(); }
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // первичная синхронизация при запуске (если включён авто-синк и есть токен)
+  if (SET.sync_auto && syncToken()) setTimeout(() => syncNow("both"), 1200);
 }
 
 document.addEventListener("DOMContentLoaded", init);

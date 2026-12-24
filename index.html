@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body data-mode="base">
 <div id="app">
@@ -191,6 +191,23 @@
       <label>Лимит справочника в промпте, символов<input id="s-ragchars" type="number" min="1500" step="500"></label>
       <p class="muted">Поиск идёт по твоим словам: в промпт попадают самые релевантные куски канона. Больше лимит — больше фактов, но и токенов.</p>
       <button id="btn-save-settings">Сохранить настройки</button>
+
+      <h3>Синхронизация (телефон ↔ комп)</h3>
+      <p class="muted">Игры, канон, персоны, промпты и ключи лежат в одном <b>приватном</b> файле на GitHub — телефон и комп по нему сверяются. Работает, даже когда комп выключен. Токен хранится только у тебя.</p>
+      <label>GitHub-токен (право «repo»; вставляется один раз)<input id="s-sync-token" placeholder="ghp_… или github_pat_…"></label>
+      <label>Репозиторий для общего файла<input id="s-sync-repo" placeholder="логин/vard-sync"></label>
+      <label class="check"><input id="s-sync-auto" type="checkbox"> Синхронизировать автоматически (при открытии и после каждого хода)</label>
+      <div class="row">
+        <button id="btn-sync-now">Синхронизировать</button>
+        <button id="btn-sync-pull" class="ghost">Скачать</button>
+        <button id="btn-sync-push" class="ghost">Залить</button>
+      </div>
+      <p class="muted" id="sync-status">ещё не синхронизировалось</p>
+      <details class="muted"><summary>Как взять токен (1 минута)</summary>
+        <p>github.com → аватар → <b>Settings</b> → внизу <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Tokens (classic)</b> → <b>Generate new token (classic)</b>.</p>
+        <p>Note: «vard sync». Expiration: <b>No expiration</b>. Галочка <b>repo</b> (полный доступ к приватным репозиториям). Generate → скопируй <b>ghp_…</b> → вставь сюда. Файл создастся сам.</p>
+      </details>
+
       <h3>Данные</h3>
       <p class="muted">Всё хранится в памяти этого браузера. Экспорт — на всякий случай.</p>
       <div class="row">
@@ -235,6 +252,6 @@
 
 <div id="toast"></div>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
