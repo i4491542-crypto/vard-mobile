@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-mode="base">
 <div id="app">
@@ -37,7 +37,7 @@
   <section id="tab-chat" class="tab active">
     <div id="messages"></div>
     <div id="composer">
-      <textarea id="input" placeholder="Твой ход…  («действие» в кавычках, (скобки) — мастеру, // команда терминала)"></textarea>
+      <textarea id="input" enterkeyhint="send" placeholder="Твой ход… Enter — отправить, Shift+Enter — новая строка  («действие» в кавычках, (скобки) — мастеру, // команда)"></textarea>
       <div class="composer-row">
         <button id="btn-mode" class="ghost" title="Режим/атмосфера">🎭 режим</button>
         <button id="btn-dice" class="ghost" title="Кубы, напр. 2d6+1">▚</button>
@@ -264,6 +264,6 @@
 
 <div id="toast"></div>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

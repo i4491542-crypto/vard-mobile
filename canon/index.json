@@ -28,5 +28,6 @@
   { "id": "the-expanse", "icon": "🚀", "title": "Пространство", "file": "the-expanse.md", "note": "Земля/Марс/Пояс, протомолекула, врата" },
   { "id": "john-wick", "icon": "🕴", "title": "Джон Уик", "file": "john-wick.md", "note": "Высокий стол, Континенталь, монеты" },
   { "id": "breaking-bad", "icon": "🧪", "title": "Во все тяжкие", "file": "breaking-bad.md", "note": "Кристалл, картель, Альбукерке, Сол" },
-  { "id": "the-boys", "icon": "🦸", "title": "Пацаны (The Boys)", "file": "the-boys.md", "note": "Vought, Хоумлендер, Compound V, сатира" }
+  { "id": "the-boys", "icon": "🦸", "title": "Пацаны (The Boys)", "file": "the-boys.md", "note": "Vought, Хоумлендер, Compound V, сатира" },
+  { "id": "tarvein", "icon": "🐉", "title": "Тарвейн — Империя Драконьего Пламени (свой мир, 2015)", "file": "tarvein.md", "note": "Свой мир: остров в 420 км от Ирландии, 2015 год, паровой век и лампочки, живой бог-император, династия 3762 года, 16 ГВт ГЭС, НАТО и Китай у дверей" }
 ]

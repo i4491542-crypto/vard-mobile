@@ -2179,7 +2179,10 @@ async function init() {
     S.chat.skin = null; persist(); applySkin(); toast("Стиль чата сброшен");
   };
   $("#input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+    if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+    if (e.shiftKey) return; // Shift+Enter — перенос строки
+    e.preventDefault();
+    send();
   });
   $("#btn-mode").onclick = () => openModes(false);
   $("#btn-dice").onclick = () => {
