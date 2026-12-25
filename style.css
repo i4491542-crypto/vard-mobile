@@ -324,7 +324,7 @@ body.zen #skin-chip { display: none !important; }
 /* фоновый силуэт/анимация скина: карточки чуть прозрачнее, чтобы фон был виден */
 body[data-skin-bgfx] #topbar, body[data-skin-bgfx] #tabs { background: color-mix(in srgb, var(--bg2) 72%, transparent); }
 body[data-skin-bgfx] #composer { background: color-mix(in srgb, var(--bg2) 70%, transparent); }
-body[data-skin-bgfx] .msg .body { background: color-mix(in srgb, var(--asst) 76%, transparent); backdrop-filter: blur(1.5px); }
+body[data-skin-bgfx] .msg .body { background: color-mix(in srgb, var(--asst) 78%, transparent); }
 body[data-skin-bgfx] .msg.user .body { background: color-mix(in srgb, var(--user) 76%, transparent); }
 
 /* эффекты скина поверх фона */

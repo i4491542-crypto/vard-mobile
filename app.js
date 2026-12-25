@@ -637,19 +637,10 @@ function fxSvg(spec) {
     case "ai": {
       const a = c || "#ff2a3c", b = c2 || "#ff6a78", id = fxId();
       const sil = "M78 150 C82 118 106 102 132 96 C126 88 123 78 123 66 C123 44 136 28 150 28 C164 28 177 44 177 66 C177 78 174 88 168 96 C194 102 218 118 222 150 Z";
-      let rows = "";
-      for (let y = 34, ri = 0; y <= 148; y += 9, ri++) {
-        const chars = [];
-        for (let k = 0; k < 78; k++) chars.push(rnd() > .5 ? "1" : "0");
-        const dir = ri % 2 ? 1 : -1;
-        const dist = 34 + rnd() * 34, d = 1.5 + rnd() * 1.9;
-        const from = dir > 0 ? "0 0" : `-${dist.toFixed(0)} 0`;
-        const to = dir > 0 ? `${dist.toFixed(0)} 0` : "0 0";
-        rows += `<g><animateTransform attributeName="transform" type="translate" from="${from}" to="${to}" dur="${T(d)}" repeatCount="indefinite"/>` +
-          `<text x="-10" y="${y}" font-family="ui-monospace,Consolas,monospace" font-size="9.5" letter-spacing="1.2" fill="${ri % 3 ? a : b}" opacity="${(0.55 + rnd() * 0.45).toFixed(2)}">${chars.join(" ")}</text></g>`;
-      }
+      const bits = (k) => { const o = []; for (let i = 0; i < k; i++) o.push(rnd() > .5 ? "1" : "0"); return o.join(" "); };
+      // дешёвый вариант: две полосы-узорa 0/1 скользят в разные стороны, без фильтров и без сотен анимируемых букв
       let fly = "";
-      const n = N || 26;
+      const n = Math.max(6, Math.min(20, N || 10));
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1;
         const sx = 150 + side * (18 + rnd() * 26), sy = 32 + rnd() * 116;
@@ -661,14 +652,21 @@ function fxSvg(spec) {
       }
       inner = `<defs>` +
         `<clipPath id="${id}c"><path d="${sil}"/></clipPath>` +
-        `<filter id="${id}g" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
-        `<radialGradient id="${id}r" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".55"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>` +
+        `<pattern id="${id}a" width="120" height="20" patternUnits="userSpaceOnUse"><text x="0" y="10" textLength="120" lengthAdjust="spacing" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="${a}" opacity=".85">${bits(10)}</text></pattern>` +
+        `<pattern id="${id}b" width="120" height="20" patternUnits="userSpaceOnUse"><text x="0" y="20" textLength="120" lengthAdjust="spacing" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="${b}" opacity=".7">${bits(10)}</text></pattern>` +
+        `<radialGradient id="${id}r" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".5"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>` +
         `</defs>` +
-        `<ellipse cx="150" cy="92" rx="112" ry="70" fill="url(#${id}r)" opacity=".5"><animate attributeName="opacity" values=".35;.6;.35" dur="${T(3.4)}" repeatCount="indefinite"/></ellipse>` +
-        `<path d="${sil}" fill="none" stroke="${a}" stroke-width="1.2" opacity=".5" filter="url(#${id}g)"/>` +
-        `<g clip-path="url(#${id}c)"><rect x="60" y="20" width="180" height="140" fill="#000" opacity=".55"/><path d="${sil}" fill="${a}" opacity=".14"/>${rows}</g>` +
+        `<ellipse cx="150" cy="92" rx="112" ry="70" fill="url(#${id}r)" opacity=".5"/>` +
+        `<path d="${sil}" fill="none" stroke="${a}" stroke-width="3" opacity=".16"/>` +
+        `<path d="${sil}" fill="none" stroke="${a}" stroke-width="1.2" opacity=".5"/>` +
+        `<g clip-path="url(#${id}c)">` +
+          `<rect x="60" y="20" width="180" height="140" fill="#000" opacity=".55"/>` +
+          `<path d="${sil}" fill="${a}" opacity=".14"/>` +
+          `<rect x="0" y="0" width="440" height="150" fill="url(#${id}a)"><animateTransform attributeName="transform" type="translate" from="0 0" to="-120 0" dur="${T(2.2)}" repeatCount="indefinite"/></rect>` +
+          `<rect x="0" y="0" width="440" height="150" fill="url(#${id}b)"><animateTransform attributeName="transform" type="translate" from="-120 0" to="0 0" dur="${T(2.9)}" repeatCount="indefinite"/></rect>` +
+        `</g>` +
         `<path d="${sil}" fill="none" stroke="${b}" stroke-width=".7" opacity=".55"/>` +
-        `<ellipse cx="150" cy="150" rx="86" ry="5" fill="${a}" opacity=".35"><animate attributeName="opacity" values=".2;.45;.2" dur="${T(2.8)}" repeatCount="indefinite"/></ellipse>` +
+        `<ellipse cx="150" cy="150" rx="86" ry="5" fill="${a}" opacity=".3"/>` +
         fly;
       break;
     }
@@ -725,10 +723,12 @@ function applySkin() {
     document.body.insertBefore(bgEl, document.body.firstChild);
   }
   if (bgEl) {
-    if (bgfx && BG_FX_OK.includes(bgfx)) {
-      bgEl.innerHTML = fxSvg(bgfx).replace('preserveAspectRatio="xMidYMid meet"', 'preserveAspectRatio="xMidYMid slice"');
-      b.dataset.skinBgfx = bgfx;
-    } else bgEl.innerHTML = "";
+    const want = (bgfx && BG_FX_OK.includes(bgfx)) ? bgfx : "";
+    if (bgEl.dataset.fx !== want) {
+      bgEl.dataset.fx = want;
+      bgEl.innerHTML = want ? fxSvg(want).replace('preserveAspectRatio="xMidYMid meet"', 'preserveAspectRatio="xMidYMid slice"') : "";
+    }
+    if (want) b.dataset.skinBgfx = want;
   }
   if (!sk) { if (chip) chip.style.display = "none"; return; }
   for (const k in SKIN_VARS_MAP) if (sk[k]) b.style.setProperty(SKIN_VARS_MAP[k], sk[k]);
@@ -739,6 +739,14 @@ function applySkin() {
     sk.font === "sans" ? "system-ui, 'Segoe UI', Arial, sans-serif" : "ui-monospace, Consolas, 'Courier New', monospace";
   if (chip) { chip.style.display = "inline-block"; chip.textContent = "🎨" + (sk.name ? " " + sk.name.slice(0, 12) : "");
     chip.title = "Стиль чата" + (sk.name ? ": " + sk.name : "") + " — нажми, чтобы сбросить"; }
+}
+function pauseBg(pause) {
+  // на телефоне фоновая анимация не должна мешать, пока печатается ответ
+  try {
+    const svg = document.querySelector("#skin-bg svg");
+    if (!svg) return;
+    if (pause) svg.pauseAnimations(); else svg.unpauseAnimations();
+  } catch (e) {}
 }
 function fxCardEl(spec, onDel) {
   const card = document.createElement("div");
@@ -1029,7 +1037,7 @@ function buildSystem() {
   if (c && c.kind === "chat") {
     const parts = [DEFAULT_CHAT];
     if (c.memory && c.memory.trim()) parts.push("# Память беседы (ранее, кратко)\n" + c.memory.trim());
-    if (p.mywishes && p.mywishes.trim()) parts.push("# Мои пожелания (от игрока — обязательно)\n" + p.mywishes.trim());
+    if (p.mywishes && p.mywishes.trim()) parts.push("# Пожелания игрока (учитывай естественно, по ходу)\n" + p.mywishes.trim());
     return parts.join("\n\n");
   }
   const parts = [];
@@ -1079,7 +1087,7 @@ function buildSystem() {
   if (S.pc) caps.push("- Картинка сцены (на ПК): [[ART: краткое описание]] — не чаще одной на пост.");
   parts.push(caps.join("\n"));
   if (p.mywishes && p.mywishes.trim())
-    parts.push("# Мои пожелания игрока (стиль, тон и содержание — ОБЯЗАТЕЛЬНЫ к исполнению в каждом посте, важнее общих правил выше)\n" + p.mywishes.trim());
+    parts.push("# Пожелания игрока (вкус и стиль; вплетай естественно и мимолётно по ходу сцены, не превращая в чеклист)\n" + p.mywishes.trim());
   return parts.join("\n\n");
 }
 function postHistory() {
@@ -1089,7 +1097,7 @@ function postHistory() {
   return [
     SET.prompts.phi && SET.prompts.phi.trim(),
     md && md.phi,
-    w ? "Пожелания игрока на этот пост (обязательны к исполнению):\n" + w : "",
+    w ? "Пожелания игрока (из системного промпта) — вплетай естественно, мимолётно, без перечня." : "",
   ].filter(Boolean).join("\n\n");
 }
 function buildBody() {
@@ -1376,6 +1384,7 @@ async function send() {
   persist(); renderMessages();
 
   busy = true;
+  pauseBg(true);
   const box = $("#messages");
   const wrap = document.createElement("div");
   wrap.className = "msg assistant";
@@ -1406,6 +1415,7 @@ async function send() {
     toast(e.message.slice(0, 80), true);
   } finally {
     busy = false;
+    pauseBg(false);
   }
 }
 
@@ -1939,6 +1949,18 @@ function mergeDocs(local, remote) {
   const ls = (local && local.settings) || { updatedAt: 0 };
   const rs = (remote && remote.settings) || { updatedAt: 0 };
   out.settings = ((ls.updatedAt || 0) >= (rs.updatedAt || 0)) ? ls : rs;
+  // «Мои пожелания» — текст игрока, его не затираем пустым с другой стороны (например, после миграции промптов)
+  const lw = ((ls.prompts || {}).mywishes || "").trim();
+  const rw = ((rs.prompts || {}).mywishes || "").trim();
+  if (out.settings && !(((out.settings.prompts || {}).mywishes || "").trim())) {
+    const ow = (out.settings === ls ? rw : lw);
+    if (ow) {
+      const src = out.settings === ls ? rs.prompts.mywishes : ls.prompts.mywishes;
+      out.settings = Object.assign({}, out.settings, {
+        prompts: Object.assign({}, out.settings.prompts || {}, { mywishes: src }),
+      });
+    }
+  }
   return out;
 }
 
@@ -2020,6 +2042,7 @@ async function syncNow(mode) {
   } finally { syncBusy = false; }
 }
 function syncAuto() { if (SET.sync_auto && syncToken() && !syncBusy) syncNow("both"); }
+function syncSoon() { if (SET.sync_auto && syncToken()) setTimeout(() => { if (!syncBusy) syncNow("both"); }, 700); }
 
 /* ---------------- init ---------------- */
 async function init() {
@@ -2149,13 +2172,13 @@ async function init() {
     SET.prompts.style = $("#pr-style").value;
     SET.prompts.phi = $("#pr-phi").value;
     SET.sync_at = Date.now();
-    persistSet(); toast("Промпты сохранены");
+    persistSet(); toast("Промпты сохранены"); syncSoon();
   };
   $("#btn-prompts-reset").onclick = () => {
     if (!confirm("Вернуть все промпты к стандартным? Твои правки в этих полях будут потеряны (кроме «Мои пожелания»).")) return;
     SET.prompts = Object.assign({}, DEFAULT_SETTINGS.prompts, { mywishes: SET.prompts.mywishes || "" });
     SET.sync_at = Date.now();
-    persistSet(); renderPrompts(); toast("Промпты сброшены к стандартным");
+    persistSet(); renderPrompts(); toast("Промпты сброшены к стандартным"); syncSoon();
   };
 
   $("#btn-save-settings").onclick = () => {
@@ -2181,7 +2204,7 @@ async function init() {
     if (syncR) SET.sync_repo = syncR;
     SET.sync_auto = $("#s-sync-auto").checked;
     SET.sync_at = Date.now();
-    persistSet(); renderSettings(); toast("Настройки сохранены");
+    persistSet(); renderSettings(); toast("Настройки сохранены"); syncSoon();
   };
   $("#btn-sync-now").onclick = () => syncNow("both");
   $("#btn-sync-pull").onclick = () => syncNow("pull");
