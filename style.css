@@ -300,6 +300,7 @@ body.zen #btn-zen { margin-left: auto; opacity: .6; }
 }
 .fx-stage { line-height: 0; }
 .fx-stage svg { display: block; width: 100%; height: auto; }
+.fx-stage svg[viewBox="0 0 300 300"] { max-width: 300px; margin: 0 auto; }
 .fx-bar { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: .6; transition: opacity .15s; }
 .fx:hover .fx-bar, .fx:active .fx-bar { opacity: 1; }
 .fx-btn {
@@ -322,10 +323,12 @@ body.zen #btn-zen { margin-left: auto; opacity: .6; }
 body.zen #skin-chip { display: none !important; }
 
 /* фоновый силуэт/анимация скина: карточки чуть прозрачнее, чтобы фон был виден */
-body[data-skin-bgfx] #topbar, body[data-skin-bgfx] #tabs { background: color-mix(in srgb, var(--bg2) 72%, transparent); }
-body[data-skin-bgfx] #composer { background: color-mix(in srgb, var(--bg2) 70%, transparent); }
-body[data-skin-bgfx] .msg .body { background: color-mix(in srgb, var(--asst) 78%, transparent); }
-body[data-skin-bgfx] .msg.user .body { background: color-mix(in srgb, var(--user) 76%, transparent); }
+body[data-skin-bgfx] #topbar, body[data-skin-bgfx] #tabs { background: color-mix(in srgb, var(--bg2) 46%, transparent); }
+body[data-skin-bgfx] #composer { background: color-mix(in srgb, var(--bg2) 48%, transparent); }
+body[data-skin-bgfx] .msg .body { background: color-mix(in srgb, var(--asst) 56%, transparent); }
+body[data-skin-bgfx] .msg.user .body { background: color-mix(in srgb, var(--user) 58%, transparent); }
+body[data-skin-bgfx] .msg .who { background: color-mix(in srgb, var(--panel) 58%, transparent); }
+body[data-skin-bgfx] .msg .body, body[data-skin-bgfx] .msg .who { text-shadow: 0 1px 2px rgba(0, 0, 0, .85); }
 
 /* эффекты скина поверх фона */
 body[data-skin-vignette]::after {

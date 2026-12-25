@@ -399,7 +399,7 @@ function fxSvg(spec) {
   const rnd = fxRng(fxHash(String(spec)) + 7);
   const speed = Math.max(0.25, Math.min(4, parseFloat(p.speed) || 1));
   const T = (v) => (v / speed).toFixed(2) + "s";
-  const W = 300, H = 150;
+  const W = 300, H = name === "ai" ? 300 : 150;
   const bg = fxColor(p.bg, name === "ai" ? "#020203" : "transparent");
   const c = fxColor(p.c || p.color, null);
   const c2 = fxColor(p.c2 || p.color2, null);
@@ -636,38 +636,7 @@ function fxSvg(spec) {
     }
     case "ai": {
       const a = c || "#ff2a3c", b = c2 || "#ff6a78", id = fxId();
-      const sil = "M78 150 C82 118 106 102 132 96 C126 88 123 78 123 66 C123 44 136 28 150 28 C164 28 177 44 177 66 C177 78 174 88 168 96 C194 102 218 118 222 150 Z";
-      const bits = (k) => { const o = []; for (let i = 0; i < k; i++) o.push(rnd() > .5 ? "1" : "0"); return o.join(" "); };
-      // дешёвый вариант: две полосы-узорa 0/1 скользят в разные стороны, без фильтров и без сотен анимируемых букв
-      let fly = "";
-      const n = Math.max(6, Math.min(20, N || 10));
-      for (let i = 0; i < n; i++) {
-        const side = i % 2 ? 1 : -1;
-        const sx = 150 + side * (18 + rnd() * 26), sy = 32 + rnd() * 116;
-        const dx = side * (46 + rnd() * 96), d = 1.5 + rnd() * 2.2, bx = (rnd() * d).toFixed(2);
-        const ch = rnd() > .5 ? "1" : "0", dy = (rnd() * 18 - 9).toFixed(0);
-        fly += `<text x="${sx.toFixed(0)}" y="${sy.toFixed(0)}" font-family="ui-monospace,Consolas,monospace" font-size="${(7 + rnd() * 4).toFixed(1)}" fill="${rnd() > .3 ? a : b}" opacity="0">${ch}` +
-          `<animateTransform attributeName="transform" type="translate" values="0 0;${dx.toFixed(0)} ${dy}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
-          `<animate attributeName="opacity" values="0;.95;.7;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></text>`;
-      }
-      inner = `<defs>` +
-        `<clipPath id="${id}c"><path d="${sil}"/></clipPath>` +
-        `<pattern id="${id}a" width="120" height="20" patternUnits="userSpaceOnUse"><text x="0" y="10" textLength="120" lengthAdjust="spacing" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="${a}" opacity=".85">${bits(10)}</text></pattern>` +
-        `<pattern id="${id}b" width="120" height="20" patternUnits="userSpaceOnUse"><text x="0" y="20" textLength="120" lengthAdjust="spacing" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="${b}" opacity=".7">${bits(10)}</text></pattern>` +
-        `<radialGradient id="${id}r" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".5"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>` +
-        `</defs>` +
-        `<ellipse cx="150" cy="92" rx="112" ry="70" fill="url(#${id}r)" opacity=".5"/>` +
-        `<path d="${sil}" fill="none" stroke="${a}" stroke-width="3" opacity=".16"/>` +
-        `<path d="${sil}" fill="none" stroke="${a}" stroke-width="1.2" opacity=".5"/>` +
-        `<g clip-path="url(#${id}c)">` +
-          `<rect x="60" y="20" width="180" height="140" fill="#000" opacity=".55"/>` +
-          `<path d="${sil}" fill="${a}" opacity=".14"/>` +
-          `<rect x="0" y="0" width="440" height="150" fill="url(#${id}a)"><animateTransform attributeName="transform" type="translate" from="0 0" to="-120 0" dur="${T(2.2)}" repeatCount="indefinite"/></rect>` +
-          `<rect x="0" y="0" width="440" height="150" fill="url(#${id}b)"><animateTransform attributeName="transform" type="translate" from="-120 0" to="0 0" dur="${T(2.9)}" repeatCount="indefinite"/></rect>` +
-        `</g>` +
-        `<path d="${sil}" fill="none" stroke="${b}" stroke-width=".7" opacity=".55"/>` +
-        `<ellipse cx="150" cy="150" rx="86" ry="5" fill="${a}" opacity=".3"/>` +
-        fly;
+      inner = aiFigureSvg(a, b, id, T, parseInt(p.n || p.density) || 0, rnd);
       break;
     }
     default: {
@@ -676,6 +645,134 @@ function fxSvg(spec) {
     }
   }
   return `<svg class="fx-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="background:${bg}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+}
+
+function aiFigureSvg(a, b, id, T, N, rnd) {
+  // Detal'naya figura iz 0/1: static patterns + 2 legkie polosy-skana + letayushchie cifry.
+  const F = (n) => n.toFixed(1);
+  const bits = (k) => { const o = []; for (let i = 0; i < k; i++) o.push(rnd() > .5 ? "1" : "0"); return o.join(" "); };
+  const rowA = bits(12), rowB = bits(12), rowC = bits(12);
+  const mon = "ui-monospace,Consolas,monospace";
+
+  const hair = "M121 92 C118 78 122 66 131 60 L127 52 L137 57 L141 47 L149 57 L155 46 L162 57 L172 50 L173 60 C182 66 184 78 179 92 C179 82 176 76 171 72 C165 77 156 79 150 79 C142 79 134 77 128 72 C124 77 121 83 121 92 Z";
+  const tuftL = "M121 82 C119 89 121 98 124 103 L128 95 Z";
+  const tuftR = "M179 82 C181 89 179 98 176 103 L172 95 Z";
+  const earL = "M124 85 C121 85 120 90 121 94 C122 97 124 97 125 95 Z";
+  const earR = "M176 85 C179 85 180 90 179 94 C178 97 176 97 175 95 Z";
+  const face = "M125 86 C125 74 135 66 150 66 C165 66 175 74 175 86 C176 96 174 106 168 113 C163 118 157 120 150 120 C143 120 137 118 132 113 C126 106 124 96 125 86 Z";
+  const neck = "M138 116 L136 128 C135 133 130 136 124 138 L176 138 C170 136 165 133 164 128 L162 116 Z";
+  const body = "M124 134 C110 137 98 143 93 154 C90 162 90 176 90 194 L90 246 L210 246 L210 194 C210 176 210 162 207 154 C202 143 190 137 176 134 L150 146 Z";
+  const torso = "M112 152 C120 146 130 143 136 142 L150 170 L164 142 C170 143 180 146 188 152 C193 172 194 200 194 246 L106 246 C106 200 107 172 112 152 Z";
+  const tee = "M136 138 L150 160 L164 138 L168 146 L150 174 L132 146 Z";
+  const lapL = "M130 136 L150 162 L142 176 L116 148 L124 138 Z";
+  const lapR = "M170 136 L150 162 L158 176 L184 148 L176 138 Z";
+  const collarL = "M124 134 C131 127 139 125 147 131 L150 140 L131 140 Z";
+  const collarR = "M176 134 C169 127 161 125 153 131 L150 140 L169 140 Z";
+
+  let fly = "";
+  const n = Math.max(8, Math.min(24, N || 16));
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1;
+    const sx = 150 + side * (46 + rnd() * 22), sy = 58 + rnd() * 176;
+    const dx = side * (18 + rnd() * 32), d = 1.6 + rnd() * 2.2, bx = (rnd() * d).toFixed(2);
+    const ch = rnd() > .5 ? "1" : "0", dy = (rnd() * 14 - 7).toFixed(0);
+    fly += `<text x="${F(sx)}" y="${F(sy)}" font-family="${mon}" font-size="${F(5.2 + rnd() * 2.8)}" fill="${rnd() > .3 ? a : b}" opacity="0">${ch}` +
+      `<animateTransform attributeName="transform" type="translate" values="0 0;${F(dx)} ${dy}" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/>` +
+      `<animate attributeName="opacity" values="0;.95;.7;0" dur="${T(d)}" begin="-${bx}s" repeatCount="indefinite"/></text>`;
+  }
+
+  const clipShapes = `<path d="${body}"/><path d="${hair}"/><path d="${tuftL}"/><path d="${tuftR}"/><path d="${face}"/><path d="${earL}"/><path d="${earR}"/><path d="${neck}"/>`;
+
+  return `<defs>` +
+    `<clipPath id="${id}c">${clipShapes}</clipPath>` +
+    `<pattern id="${id}a" width="72" height="9" patternUnits="userSpaceOnUse"><text x="0" y="7" textLength="72" lengthAdjust="spacing" font-family="${mon}" font-size="6.8" fill="${a}" opacity=".9">${rowA}</text></pattern>` +
+    `<pattern id="${id}b" width="60" height="7.5" patternUnits="userSpaceOnUse"><text x="0" y="5.8" textLength="60" lengthAdjust="spacing" font-family="${mon}" font-size="5.8" fill="${b}" opacity=".95">${rowB}</text></pattern>` +
+    `<pattern id="${id}c" width="84" height="10.5" patternUnits="userSpaceOnUse"><text x="0" y="8" textLength="84" lengthAdjust="spacing" font-family="${mon}" font-size="7.4" fill="${a}" opacity=".55">${rowC}</text></pattern>` +
+    `<radialGradient id="${id}r" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".42"/><stop offset=".55" stop-color="${a}" stop-opacity=".14"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>` +
+    `<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${b}" stop-opacity="0"/><stop offset=".5" stop-color="${b}" stop-opacity=".34"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></linearGradient>` +
+    `</defs>` +
+    // halo & glow behind figure
+    `<ellipse cx="150" cy="158" rx="140" ry="150" fill="url(#${id}r)"/>` +
+    `<g transform="translate(0 12)">` +
+    `<ellipse cx="150" cy="244" rx="72" ry="5" fill="${a}" opacity=".28"/>` +
+    // shoulders / jacket (dim code)
+    `<path d="${body}" fill="#070102" opacity=".72"/>` +
+    `<path d="${body}" fill="url(#${id}c)"/>` +
+    `<path d="${body}" fill="none" stroke="${a}" stroke-width="3.4" opacity=".10"/>` +
+    `<path d="${body}" fill="none" stroke="${a}" stroke-width="1" opacity=".5"/>` +
+    // torso front panel (main code)
+    `<path d="${torso}" fill="#0a0204" opacity=".55"/>` +
+    `<path d="${torso}" fill="url(#${id}a)" opacity=".82"/>` +
+    `<path d="${torso}" fill="none" stroke="${a}" stroke-width=".7" opacity=".42"/>` +
+    // sleeves seams
+    `<path d="M112 168 C108 190 106 220 106 246" fill="none" stroke="#030102" stroke-width="2.6" opacity=".85"/>` +
+    `<path d="M112 168 C108 190 106 220 106 246" fill="none" stroke="${a}" stroke-width=".7" opacity=".4"/>` +
+    `<path d="M188 168 C192 190 194 220 194 246" fill="none" stroke="#030102" stroke-width="2.6" opacity=".85"/>` +
+    `<path d="M188 168 C192 190 194 220 194 246" fill="none" stroke="${a}" stroke-width=".7" opacity=".4"/>` +
+    // shoulder seams
+    `<path d="M127 136 C114 140 103 145 96 153" fill="none" stroke="#030102" stroke-width="2" opacity=".6"/>` +
+    `<path d="M127 136 C114 140 103 145 96 153" fill="none" stroke="${b}" stroke-width=".6" opacity=".5"/>` +
+    `<path d="M173 136 C186 140 197 145 204 153" fill="none" stroke="#030102" stroke-width="2" opacity=".6"/>` +
+    `<path d="M173 136 C186 140 197 145 204 153" fill="none" stroke="${b}" stroke-width="1" opacity=".5"/>` +
+    // jacket folds & pockets
+    `<path d="M114 178 C120 185 126 194 128 203 M186 178 C180 185 174 194 172 203 M108 198 C112 203 114 208 115 214" fill="none" stroke="${b}" stroke-width=".65" opacity=".26"/>` +
+    `<path d="M110 216 L134 220 M190 216 L166 220" fill="none" stroke="#030102" stroke-width="2.4" opacity=".75"/>` +
+    `<path d="M110 218.5 L134 222.5 M190 218.5 L166 222.5" fill="none" stroke="${b}" stroke-width=".55" opacity=".35"/>` +
+    // tee
+    `<path d="${tee}" fill="#070102" opacity=".55"/>` +
+    `<path d="${tee}" fill="url(#${id}b)" opacity=".9"/>` +
+    `<path d="${tee}" fill="none" stroke="${b}" stroke-width=".6" opacity=".55"/>` +
+    // collar + lapels
+    `<path d="${collarL}" fill="#0a0204" opacity=".6"/><path d="${collarL}" fill="url(#${id}c)" opacity=".9"/>` +
+    `<path d="${collarR}" fill="#0a0204" opacity=".6"/><path d="${collarR}" fill="url(#${id}c)" opacity=".9"/>` +
+    `<path d="${collarL} M124 134 C131 127 139 125 147 131" fill="none" stroke="${a}" stroke-width=".65" opacity=".55"/>` +
+    `<path d="${collarR} M176 134 C169 127 161 125 153 131" fill="none" stroke="${a}" stroke-width=".65" opacity=".55"/>` +
+    `<path d="${lapL}" fill="#0a0204" opacity=".62"/><path d="${lapL}" fill="url(#${id}a)" opacity=".95"/>` +
+    `<path d="${lapR}" fill="#0a0204" opacity=".62"/><path d="${lapR}" fill="url(#${id}a)" opacity=".95"/>` +
+    `<path d="${lapL}" fill="none" stroke="${b}" stroke-width=".85" opacity=".72"/>` +
+    `<path d="${lapR}" fill="none" stroke="${b}" stroke-width=".85" opacity=".72"/>` +
+    // zipper
+    `<path d="M150 174 L150 246" fill="none" stroke="#030102" stroke-width="2.4" opacity=".85"/>` +
+    `<path d="M150 174 L150 246" fill="none" stroke="${b}" stroke-width=".6" opacity=".55"/>` +
+    `<rect x="148.7" y="186" width="2.6" height="5" rx=".8" fill="${b}" opacity=".85"/>` +
+    // neck
+    `<path d="${neck}" fill="#070102" opacity=".66"/>` +
+    `<path d="${neck}" fill="url(#${id}c)"/>` +
+    `<path d="${neck}" fill="none" stroke="${a}" stroke-width=".65" opacity=".5"/>` +
+    `<path d="M139 121 C140 127 139 132 136 136 M161 121 C160 127 161 132 164 136" fill="none" stroke="${b}" stroke-width=".55" opacity=".38"/>` +
+    // ears
+    `<path d="${earL}" fill="#070102" opacity=".6"/><path d="${earL}" fill="url(#${id}a)" opacity=".85"/>` +
+    `<path d="${earR}" fill="#070102" opacity=".6"/><path d="${earR}" fill="url(#${id}a)" opacity=".85"/>` +
+    `<path d="${earL}" fill="none" stroke="${b}" stroke-width=".55" opacity=".5"/>` +
+    `<path d="${earR}" fill="none" stroke="${b}" stroke-width=".55" opacity=".5"/>` +
+    // face (bright main code)
+    `<path d="${face}" fill="#080103" opacity=".66"/>` +
+    `<path d="${face}" fill="url(#${id}a)" opacity=".94"/>` +
+    `<path d="${face}" fill="none" stroke="${b}" stroke-width=".7" opacity=".55"/>` +
+    // hair
+    `<path d="${hair}" fill="#070102" opacity=".72"/>` +
+    `<path d="${hair}" fill="url(#${id}b)" opacity=".92"/>` +
+    `<path d="${tuftL}" fill="#070102" opacity=".6"/><path d="${tuftL}" fill="url(#${id}b)" opacity=".85"/>` +
+    `<path d="${tuftR}" fill="#070102" opacity=".6"/><path d="${tuftR}" fill="url(#${id}b)" opacity=".85"/>` +
+    `<path d="${hair}" fill="none" stroke="${b}" stroke-width=".6" opacity=".58"/>` +
+    `<path d="M128 70 C134 58 142 52 150 52 C160 52 170 58 174 70 M136 64 L140 54 M150 64 L150 52 M163 64 L160 54" fill="none" stroke="${a}" stroke-width=".55" opacity=".5"/>` +
+    // brows, eyes, nose, lips (dark cutouts + bright pupils)
+    `<path d="M133 83.6 Q140.5 80.4 147.5 84.2 M167 83.6 Q159.5 80.4 152.5 84.2" fill="none" stroke="#040102" stroke-width="2.1" stroke-linecap="round" opacity=".92"/>` +
+    `<ellipse cx="141" cy="90" rx="6.4" ry="2.3" fill="#020203" opacity=".92"/>` +
+    `<ellipse cx="159" cy="90" rx="6.4" ry="2.3" fill="#020203" opacity=".92"/>` +
+    `<circle cx="141.8" cy="90" r="1.25" fill="${b}"/><circle cx="158.2" cy="90" r="1.25" fill="${b}"/>` +
+    `<path d="M150 89 L148 102 L151.5 103" fill="none" stroke="#040102" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>` +
+    `<path d="M143 111.5 Q150 114.6 157 111.5" fill="none" stroke="#040102" stroke-width="2" stroke-linecap="round" opacity=".82"/>` +
+    `<path d="M143.5 113.2 Q150 116 156.5 113.2" fill="none" stroke="${b}" stroke-width=".55" stroke-linecap="round" opacity=".42"/>` +
+    `<path d="M130 104 C134 113 142 119 150 120 C158 119 166 113 170 104" fill="none" stroke="${b}" stroke-width=".8" opacity=".52"/>` +
+    `<path d="M131 93 C131 98 132 101 134 104 M169 93 C169 98 168 101 166 104" fill="none" stroke="${a}" stroke-width=".55" opacity=".42"/>` +
+    // scanning sweeps (only two moving rects in the whole figure)
+    `<g clip-path="url(#${id}c)">` +
+      `<rect x="-60" y="40" width="52" height="212" fill="url(#${id}s)" opacity=".85"><animateTransform attributeName="transform" type="translate" from="0 0" to="420 0" dur="${T(4.8)}" repeatCount="indefinite"/></rect>` +
+      `<rect x="-60" y="40" width="52" height="212" fill="url(#${id}s)" opacity=".7"><animateTransform attributeName="transform" type="translate" from="0 0" to="420 0" dur="${T(4.8)}" begin="-${(2.4).toFixed(2)}s" repeatCount="indefinite"/></rect>` +
+    `</g>` +
+    `</g>` +
+    fly;
 }
 
 /* стиль чата от мастера ([[СКИН: accent=#...; bg=#...; ...]]) */
